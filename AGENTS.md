@@ -1,0 +1,30 @@
+# s002-labels
+
+An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth only). Static pages in `web/` with no build step; the browser on the user's device talks to the printer over Web Bluetooth or Web Serial.
+
+## Commands
+
+- Test: `node --test`
+- Serve: `systemctl --user start|stop|status s002-labels`; setup and address are in the README under "Serving".
+
+## Hard rules
+
+- Send the printer only these commands: status (`10`), speed (`0A`), darkness (`09`), picture rows (`00`), feed (`02`). The vendor library also has firmware-update commands, so no page may offer a way to send free bytes.
+- Never pair with the printer or change Bluetooth settings on the serving machine. The connection belongs to the browser on the user's device, so nothing here can be tried on hardware without the user.
+- This project's Tailscale entry is https port 5002, tailnet only. Never run `tailscale serve reset` or `tailscale funnel`, and leave the machine's other entries alone.
+
+## Pitfalls
+
+- The user service manager reads unit files from the login home (`systemctl --user show-environment` shows it), which is not `$HOME` in every agent session.
+
+## Map
+
+- `web/index.html`: the printer test page. `web/s002.js`: message builder and reply reader.
+- `test/`: byte checks. `s002-labels.service`: template for the user service.
+
+## Maintaining this file
+
+This file holds only what almost every session needs and the code cannot show: what the project is in one short paragraph, plain commands to set up, test, lint, and run, hard rules, pitfalls that already cost someone time, and a short map with one line per folder or entry point.
+It never holds how a feature works, feature lists or history, design narrative, balance numbers or measurement results, or long tool option lists; those live in the code, tests, PRs, the README, or a `docs/` file with a one-line pointer here saying when to read it.
+A normal feature change does not touch this file: add a line only for a new command, hard rule, or pitfall the next session would otherwise hit, and cut something when the file nears its budget.
+Budget: 12000 bytes; a file over it may shrink but never grow, and one under it may not cross it, so cut before adding.

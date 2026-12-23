@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S002 printer test</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --ink: #1b1b18; --paper: #f6f5f1; --card: #fff; --line: #d9d7cf; --soft: #66645c;
+  --accent: #1f5fd1; --good: #1a7f46; --bad: #b3361f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #eceae4; --paper: #151513; --card: #1f1f1c; --line: #383732; --soft: #a3a198;
+    --accent: #7aa7ff; --good: #5bd08a; --bad: #ff8a73;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
+p, ul, ol { margin: 0 0 .7rem; }
+ul, ol { padding-left: 1.3rem; }
+code { font: .92em ui-monospace, Menlo, Consolas, monospace; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin-top: 1rem; }
+section > :last-child { margin-bottom: 0; }
+.step {
+  display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; margin-right: .3rem;
+  border-radius: 50%; background: var(--ink); color: var(--paper); font-size: .95rem;
+}
+button {
+  font: inherit; font-weight: 600; padding: .65rem 1.1rem; border-radius: .5rem; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--card);
+}
+button.quiet { background: transparent; border-color: var(--line); color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
+label, .over { color: var(--soft); font-size: .92rem; margin-left: .4rem; }
+label { white-space: nowrap; }
+.over { display: block; margin: .35rem 0 0; }
+strong.good, .checks .good::before { color: var(--good); }
+strong.bad, .checks .bad::before { color: var(--bad); }
+.checks { list-style: none; padding: 0; color: var(--soft); font-size: .95rem; }
+.checks .good::before { content: "✓ "; font-weight: 700; }
+.checks .bad::before { content: "✗ "; font-weight: 700; }
+.result { padding: .6rem .8rem; border-left: 4px solid var(--line); border-radius: .3rem; background: var(--paper); font-weight: 600; }
+.result:empty { display: none; }
+.result.good { border-color: var(--good); }
+.result.bad { border-color: var(--bad); }
+#log {
+  display: block; width: 100%; min-height: 20rem; margin-bottom: .7rem; padding: .6rem; resize: vertical;
+  border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); color: var(--ink);
+  font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>S002 printer test</h1>
+  <p>The first experiment with the ORGSTA S002 mini sticker printer: find it, ask it for its status, print one thin black bar. Nothing here has been tried on a real S002 yet, so a failure is a result too. Whatever happens, the log at the bottom has it: copy it and send it back.</p>
+  <ul class="checks" id="checks"></ul>
+  <p>Use Chrome on Android or on a computer. On an iPhone, Safari cannot use Bluetooth from a web page: install the free <strong>Bluefy</strong> browser and open this address in it. Chrome on Linux needs “Experimental Web Platform features” switched on at <code>chrome://flags</code> first.</p>
+
+  <section>
+    <h2>Before you start</h2>
+    <ul>
+      <li>Switch the printer on.</li>
+      <li>Close the Snap &amp; Tag app, or switch Bluetooth off on the phone that has it. The printer accepts one connection at a time.</li>
+      <li>Do not pair the printer in the system's Bluetooth settings yet. Steps 1 to 3 work without pairing.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="step">1</span> Find the printer</h2>
+    <p><button id="find">Find printer</button> <label><input type="checkbox" id="everything"> Show every Bluetooth device nearby</label></p>
+    <p><strong class="good">Good:</strong> the browser's list shows <code>S002</code>. After you choose it, the result here says that it offers service FF00 with FF01 and FF02.</p>
+    <p><strong class="bad">If not:</strong> No <code>S002</code> in the list: tick the box, look again, and see whether the printer shows under another name. Found, but no FF00: the log lists what it offers instead; a web page only sees services it asks for by name, so for the complete list open <code>chrome://bluetooth-internals</code> in Chrome and inspect the printer there. In both cases copy the log, then go to plan B below.</p>
+    <p class="result" id="find-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span> Ask for the status</h2>
+    <p><button id="ask">Ask for status</button> <span class="over"></span></p>
+    <p><strong class="good">Good:</strong> within three seconds the result here says the printer answered in the known format, and the log has a line <code>RX … 64 …</code>. The printer may also send such lines by itself every few seconds; they count just as much.</p>
+    <p><strong class="bad">If not:</strong> No answer, or an answer in another format: copy the log, then try plan B below.</p>
+    <p class="result" id="ask-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span> Print the test bar</h2>
+    <p><button id="print">Print test bar</button> <span class="over"></span></p>
+    <p><strong class="good">Good:</strong> one black line straight across the paper, 48 mm wide and about a third of a millimetre thin, followed by about 17 mm of blank paper. Then the S002 is understood and the label app can be built on it.</p>
+    <p><strong class="bad">If not:</strong> Nothing comes out: copy the log, then try plan B. The printer switches itself off: the data came too fast for it; switch it back on, nothing is broken, and send the log. The line is there but shifted sideways or shorter than 48 mm: measure by how much; that is a setting still to be tuned.</p>
+    <p class="result" id="print-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Plan B: Bluetooth serial</h2>
+    <p>For when step 1 finds no <code>S002</code> or no FF00, or step 2 gets no answer. This is the channel the vendor's own Android app uses.</p>
+    <ol>
+      <li>Pair the S002 in the system's Bluetooth settings.</li>
+      <li><button id="serial">Open serial port</button> and choose the S002 in the browser's list.</li>
+      <li>Use <em>Ask for status</em> and <em>Print test bar</em> above again. They now go over the serial port, and the same results count as good.</li>
+    </ol>
+    <p>This needs Chrome on a computer, version 117 or newer. On Android only the newest Chrome versions may offer it; the check at the top of this page tells you.</p>
+    <p><strong class="bad">If the printer stays silent here too:</strong> copy the log. The next step is then to record what the Snap &amp; Tag app sends while it prints one label (Android's “Bluetooth HCI snoop log” in the developer options) and to compare.</p>
+    <p class="result" id="serial-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Log</h2>
+    <p><button id="copy">Copy log</button> <button id="clear" class="quiet">Clear</button> <button id="disconnect" class="quiet">Disconnect</button> <span class="over" id="copy-result" role="status"></span></p>
+    <textarea id="log" readonly spellcheck="false" aria-label="Log"></textarea>
+    <p>TX is what this page sent, RX is what the printer sent, both as hexadecimal bytes. Disconnect frees the printer for the Snap &amp; Tag app again.</p>
+  </section>
+</main>
+
+<script type="module">
+import { describe, hex, messagesForConnection, splitMessages } from './s002.js';
+
+const ASKED_SERVICES = [
+  0xff00, 0xfff0, 0xff10, 0xff80, 0xffb0, 0xffe0, 0xabf0, 0xae00, 0xae30, 0xaf30, 0x18f0, 0xfee7, 0x180a, 0x180f,
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+];
+
+const $ = (id) => document.getElementById(id);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const short = (uuid) => (/^0000....-0000-1000-8000-00805f9b34fb$/.test(uuid) ? uuid.slice(4, 8).toUpperCase() : uuid);
+const bytesOf = (view) => new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
+const text = (bytes) => Array.from(bytes, (byte) => (byte >= 32 && byte < 127 ? String.fromCharCode(byte) : '.')).join('');
+
+let link = null;
+let messages = null;
+let unfinished = new Uint8Array(0);
+let heard = 0;
+let answered = null;
+
+function log(line) {
+  const now = new Date();
+  $('log').value += `${now.toLocaleTimeString('en-GB')}.${String(now.getMilliseconds()).padStart(3, '0')}  ${line}\n`;
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+function show(step, kind, line) {
+  $(`${step}-result`).className = `result ${kind}`;
+  $(`${step}-result`).textContent = line;
+  if (line) log(`=> ${line}`);
+}
+
+function refresh() {
+  $('find').disabled = !('bluetooth' in navigator);
+  $('serial').disabled = !('serial' in navigator);
+  for (const id of ['ask', 'print', 'disconnect']) $(id).disabled = !link;
+  for (const note of document.querySelectorAll('section .over:not([id])')) {
+    note.textContent = link ? `goes over ${link.over}` : 'connect first: step 1 or plan B';
+  }
+}
+
+function setLink(next) {
+  link = next;
+  messages = next && messagesForConnection();
+  unfinished = new Uint8Array(0);
+  refresh();
+}
+
+async function disconnect() {
+  const old = link;
+  setLink(null);
+  await old?.close();
+}
+
+function received(from, bytes) {
+  log(`RX ${from}: ${hex(bytes)}`);
+  if (from !== 'FF01' && from !== 'serial') return;
+  heard += bytes.length;
+  const [found, rest] = splitMessages(Uint8Array.from([...unfinished, ...bytes]));
+  unfinished = rest.length > 4096 ? new Uint8Array(0) : rest;
+  for (const message of found) {
+    log(`   = ${describe(message)}`);
+    answered?.(message);
+  }
+}
+
+async function send(parts) {
+  for (const [name, bytes] of parts) log(`TX ${name}: ${hex(bytes)}`);
+  await link.send(Uint8Array.from(parts.flatMap(([, bytes]) => [...bytes])));
+}
+
+async function findPrinter() {
+  await disconnect();
+  const everything = $('everything').checked;
+  log(everything ? 'Looking for every Bluetooth device nearby' : 'Looking for a device whose name starts with S002');
+  const device = await navigator.bluetooth.requestDevice({
+    ...(everything ? { acceptAllDevices: true } : { filters: [{ namePrefix: 'S002' }] }),
+    optionalServices: ASKED_SERVICES,
+  });
+  log(`Chosen: "${device.name ?? 'no name'}"`);
+  // Assigned, not added: choosing the same printer again must not stack a second listener.
+  device.ongattserverdisconnected = () => {
+    log('Bluetooth connection closed');
+    if (link?.device === device) setLink(null);
+  };
+  const server = await device.gatt.connect();
+  log(`Connected. A web page only sees services it asks for by name; this page asks for ${ASKED_SERVICES.length} that such printers use. Offered:`);
+
+  const printer = {};
+  const services = await server.getPrimaryServices().catch((error) => {
+    log(`  ${error.message}`);
+    return [];
+  });
+  for (const service of services) {
+    log(`service ${short(service.uuid)}`);
+    for (const characteristic of await service.getCharacteristics().catch(() => [])) {
+      const name = short(characteristic.uuid);
+      const can = ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter((ability) => characteristic.properties[ability]);
+      log(`  characteristic ${name}: ${can.join(', ')}`);
+      if (short(service.uuid) === 'FF00') printer[name] = characteristic;
+      if (characteristic.properties.read) {
+        await characteristic.readValue().then(
+          (value) => log(`    value: ${hex(bytesOf(value))} "${text(bytesOf(value))}"`),
+          (error) => log(`    cannot read: ${error.message}`),
+        );
+      }
+      if (characteristic.properties.notify || characteristic.properties.indicate) {
+        characteristic.oncharacteristicvaluechanged = (event) => received(name, bytesOf(event.target.value));
+        await characteristic.startNotifications().then(
+          () => log('    listening'),
+          (error) => log(`    cannot listen: ${error.message}`),
+        );
+      }
+    }
+  }
+
+  const commands = printer.FF02;
+  if (!commands || !printer.FF01) {
+    device.gatt.disconnect();
+    show('find', 'bad', services.length
+      ? 'This device does not offer FF00 with FF01 and FF02. The log lists what it offers. Copy the log, then try plan B.'
+      : 'This device offers none of the services this page asks for. Copy the log, then try plan B.');
+    return;
+  }
+  // The sibling printer takes 180-byte writes that wait for its confirmation; faster ways made it switch itself off.
+  const put = (how, part) => (commands[how] ?? commands.writeValue).call(commands, part);
+  const [size, write] = commands.properties.write
+    ? [180, (part) => put('writeValueWithResponse', part)]
+    : [20, async (part) => { await put('writeValueWithoutResponse', part); await pause(50); }];
+  setLink({
+    over: 'Bluetooth Low Energy, FF02',
+    device,
+    async send(bytes) {
+      for (let at = 0; at < bytes.length; at += size) await write(bytes.slice(at, at + size));
+    },
+    close: () => device.gatt.disconnect(),
+  });
+  show('find', 'good', `"${device.name}" offers FF00 with FF01 and FF02, and is connected. Go on with step 2.`);
+}
+
+async function openSerial() {
+  await disconnect();
+  const port = await navigator.serial.requestPort();
+  // Web Serial demands a speed; a Bluetooth serial link ignores it.
+  await port.open({ baudRate: 115200 });
+  log(`Serial port open: ${JSON.stringify(port.getInfo())}`);
+  const writer = port.writable.getWriter();
+  const reader = port.readable.getReader();
+  const mine = {
+    over: 'Bluetooth serial',
+    send: (bytes) => writer.write(bytes),
+    async close() {
+      await reader.cancel();
+      await reading;
+      writer.releaseLock();
+      await port.close();
+    },
+  };
+  const reading = (async () => {
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        received('serial', value);
+      }
+    } catch (error) {
+      log(`Serial port stopped: ${error.message}`);
+    } finally {
+      reader.releaseLock();
+      if (link === mine) setLink(null);
+    }
+  })();
+  setLink(mine);
+  show('serial', 'good', 'Serial port open. Now use “Ask for status” in step 2.');
+}
+
+async function askStatus() {
+  const before = heard;
+  const answer = new Promise((resolve) => { answered = resolve; });
+  await send([['status question', messages.statusQuestion()]]);
+  const message = await Promise.race([answer, pause(3000)]);
+  answered = null;
+  if (message) show('ask', 'good', `The printer answered in the known format: ${describe(message)}.`);
+  else if (heard > before) show('ask', 'bad', 'The printer sent something, but not in the known format. Copy the log.');
+  else show('ask', 'bad', 'No answer within three seconds. Copy the log, then try plan B.');
+}
+
+async function printBar() {
+  await send(messages.testBar());
+  show('print', '', 'Sent. Look at the paper and compare it with “Good” above.');
+}
+
+for (const [step, action] of [['find', findPrinter], ['serial', openSerial], ['ask', askStatus], ['print', printBar]]) {
+  $(step).addEventListener('click', async () => {
+    for (const id of ['find', 'serial', 'ask', 'print']) $(id).disabled = true;
+    show(step, '', '');
+    try {
+      await action();
+    } catch (error) {
+      show(step, 'bad', `${error.name}: ${error.message}`);
+    }
+    refresh();
+  });
+}
+$('disconnect').addEventListener('click', disconnect);
+$('clear').addEventListener('click', () => { $('log').value = ''; });
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('log').value);
+    $('copy-result').textContent = 'Copied.';
+  } catch {
+    $('log').select();
+    $('copy-result').textContent = 'Could not copy by itself. The log is selected: copy it by hand.';
+  }
+});
+
+function check(ok, line) {
+  const item = $('checks').appendChild(document.createElement('li'));
+  item.className = ok ? 'good' : 'bad';
+  item.textContent = line;
+  log(`${ok ? 'yes' : 'NO'}: ${line}`);
+}
+log(navigator.userAgent);
+check(isSecureContext, 'This page is open on a secure address');
+check('bluetooth' in navigator, 'This browser can use Bluetooth from a web page (steps 1 to 3)');
+check('serial' in navigator, 'This browser can use serial ports from a web page (plan B)');
+navigator.bluetooth?.getAvailability?.().then((on) => check(on, 'Bluetooth is switched on on this device'));
+refresh();
+</script>
+</body>
+</html>
