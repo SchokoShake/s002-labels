@@ -2,27 +2,28 @@
 
 An own label app for the ORGSTA S002 mini sticker printer, to replace the vendor's "Snap & Tag" app.
 
-So far it holds one page, the **printer test**: the first experiment on a real S002. Nothing about the S002 is proven on hardware yet. Its message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
+So far it holds one page, the **printer test**. Its message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
+
+Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, and sends its status every five seconds in the known format. The first print attempt over Low Energy printed nothing. The vendor's Android app talks to the S002 over Bluetooth serial instead; [docs/vendor-app.md](docs/vendor-app.md) has what it sends, byte for byte, and how the first attempt differed.
 
 ## The printer test
 
 Open **https://pop-os.tail55a2be.ts.net:5002/** inside the tailnet, in Chrome on a laptop or an Android phone. On an iPhone use the free Bluefy browser; Safari cannot use Bluetooth from a web page.
 
-The page walks through three steps and says for each what a good result looks like and what to try if it fails:
+The page walks through four steps and says for each what a good result looks like and what to try if it fails:
 
-1. Find the printer and list the Bluetooth services it offers.
-2. Send the status question and show the reply.
-3. Print the test bar.
+1. Find the printer and list what its Bluetooth services hold.
+2. Ask the questions the vendor app asks at connect, in up to four ways of writing, and report which way the printer answers.
+3. Feed paper only.
+4. Print the test bar.
 
-Plan B on the same page does steps 2 and 3 over Bluetooth serial. The log at the bottom records every byte sent and received and can be copied.
+Plan B on the same page does steps 2 to 4 over Bluetooth serial, the vendor app's own channel. The log at the bottom records every byte sent and received, with its meaning in words, and can be copied.
 
 The Bluetooth connection is made by the browser on the device that opens the page, not by the machine that serves it.
 
 ## What the page sends
 
-Only five commands with fixed contents, built in `web/s002.js`: status question, speed, darkness, picture rows, feed. There is no field for free bytes, on purpose: the vendor library also knows firmware-update commands, and nothing in this project may send them.
-
-Unlike the vendor app, the page asks nothing at connect (the app asks for a token, the serial number and the firmware version). If the printer stays silent, that is the first difference to look at.
+Only what the vendor app sends around a print job, with fixed contents, built in `web/s002.js`: its three connect questions (flow-control token, firmware version, serial number), then speed, darkness, picture rows, feed. There is no field for free bytes, on purpose: the vendor library also knows firmware-update commands, and nothing in this project may send them.
 
 ## Serving
 
@@ -49,7 +50,7 @@ sudo tailscale serve --bg --https=5002 http://127.0.0.1:5002
 
 ## Tests
 
-`node --test` checks that the bytes the page sends are the investigated ones.
+`node --test` checks that the bytes the page sends are the ones the vendor library builds, and that the status of the first real S002 is read as the library reads it.
 
 ## Credits
 

@@ -9,7 +9,7 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 
 ## Hard rules
 
-- Send the printer only these commands: status (`10`), speed (`0A`), darkness (`09`), picture rows (`00`), feed (`02`). The vendor library also has firmware-update commands, so no page may offer a way to send free bytes.
+- Send the printer only these commands: status (`10`), speed (`0A`), darkness (`09`), picture rows (`00`), feed (`02`), and the vendor app's three connect questions: firmware version (`11`), serial number (`12`), flow-control token (`80`). The vendor library also has firmware-update commands, so no page may offer a way to send free bytes.
 - Never pair with the printer or change Bluetooth settings on the serving machine. The connection belongs to the browser on the user's device, so nothing here can be tried on hardware without the user.
 - This project's Tailscale entry is https port 5002, tailnet only. Never run `tailscale serve reset` or `tailscale funnel`, and leave the machine's other entries alone.
 
@@ -21,6 +21,7 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 
 - `web/index.html`: the printer test page. `web/s002.js`: message builder and reply reader.
 - `test/`: byte checks. `s002-labels.service`: template for the user service.
+- `docs/vendor-app.md`: what the vendor app sends and how the printer's replies read; read it before changing messages or the way of writing.
 
 ## Maintaining this file
 
