@@ -4,7 +4,7 @@ import { DROP, HEART, LEAF, ROUND, arc, around, at, box, circle, dot, oval, plac
  * The library's little designs, each drawn as art.js's steps into a square of 48 (or its own `size`), bold enough
  * to print 8 mm small: lines 4 wide, gaps no narrower than 3.
  */
-export const GROUPS = { cute: 'Cute', food: 'Food', kitchen: 'Drinks and kitchen' };
+export const GROUPS = { cute: 'Cute', food: 'Food', kitchen: 'Drinks and kitchen', lines: 'Lines' };
 export const DESIGNS = new Map();
 const add = (group, id, name, words, steps, size = [48, 48]) =>
   DESIGNS.set(id, { id, group, name, words, steps: steps.flatMap((step) => (typeof step[0] === 'string' ? [step] : step)), size });

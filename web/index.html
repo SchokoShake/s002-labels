@@ -25,7 +25,7 @@ svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-wi
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--guide); outline-offset: 2px; }
 
-.app { height: 100dvh; display: grid; grid-template-rows: auto minmax(8rem, 1fr) auto auto; }
+.app { height: 100dvh; display: grid; grid-template: auto minmax(8rem, 1fr) auto auto / minmax(0, 1fr); }
 
 header { display: flex; justify-content: space-between; padding: max(.5rem, env(safe-area-inset-top)) .75rem .5rem; }
 header button {
@@ -62,6 +62,14 @@ header button:disabled { opacity: .35; }
 #paper.wide::before { left: -4px; transform: scaleX(-1); }
 #paper.wide::after { right: -4px; }
 #size { margin: 0; color: var(--mat-ink); font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#below { display: flex; align-items: center; gap: .7rem; }
+#snap {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 2.3rem; padding: 0 .75rem 0 .6rem;
+  border: 1px solid var(--mat-rule); border-radius: 99px; background: var(--mat-deep); color: var(--mat-ink); font-size: .85rem; font-weight: 600;
+}
+#snap svg { width: 1.15rem; height: 1.15rem; }
+#snap[aria-pressed=true] svg { color: var(--go); }
+#snap[aria-pressed=false] { opacity: .75; }
 
 #pick { position: absolute; outline: 2px solid var(--guide); outline-offset: 3px; pointer-events: none; }
 #grip { position: absolute; right: -1.7rem; bottom: -1.7rem; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; }
@@ -84,17 +92,35 @@ header button:disabled { opacity: .35; }
 .seg span { display: flex; align-items: center; justify-content: center; gap: .35rem; min-width: var(--tap); min-height: var(--tap); padding: 0 .75rem; font-weight: 600; }
 .seg input:checked + span { background: var(--ink); color: #fff; }
 .seg input:focus-visible + span { outline: 2px solid var(--guide); outline-offset: -3px; }
-.slide { display: grid; grid-template-columns: 4.6rem 1fr 4.6rem; align-items: center; gap: .5rem; font-weight: 600; white-space: nowrap; }
+.slide { display: grid; grid-template-columns: minmax(4.6rem, auto) 1fr 4.6rem; align-items: center; gap: .5rem; font-weight: 600; white-space: nowrap; }
 .slide input { width: 100%; height: var(--tap); margin: 0; accent-color: var(--ink); }
 .slide output, .count output { font-variant-numeric: tabular-nums; }
 .slide output { text-align: right; color: var(--soft); }
 .count { display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); }
 .count button { width: var(--tap); height: var(--tap); border: 0; background: none; font-size: 1.4rem; font-weight: 600; }
 .count output { min-width: 4.2rem; text-align: center; font-weight: 700; }
-textarea {
+textarea, input[type=text], input[type=search] {
   width: 100%; min-height: var(--tap); max-height: 7rem; padding: .65rem .75rem; resize: none; field-sizing: content;
   border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); font-size: 1.05rem; user-select: text; -webkit-user-select: text;
 }
+.row input { flex: 1; width: auto; min-width: 0; }
+#for-frame .seg span { padding: 0 .55rem; }
+#for-item { position: sticky; bottom: -.2rem; padding: .55rem 0 .4rem; background: var(--desk); }
+
+#desk.browsing { display: grid; grid-template-rows: minmax(0, 1fr); height: 46dvh; overflow: hidden; }
+#for-library { grid-template-rows: auto auto minmax(0, 1fr); width: 100%; }
+#groups { display: flex; gap: .35rem; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+#groups button { flex: none; min-height: 2.3rem; padding: 0 .8rem; border: 1px solid var(--rule); border-radius: 99px; background: var(--field); font-size: .9rem; font-weight: 600; }
+#groups [aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: #fff; }
+#found { display: grid; gap: .4rem; align-content: start; overflow-y: auto; overscroll-behavior: contain; }
+#found p { margin: .4rem 0; color: var(--soft); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: .4rem; padding: 2px; }
+.tiles.borders { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
+.tile { aspect-ratio: 1; min-width: 0; padding: .3rem; border: 1px solid var(--rule); border-radius: .6rem; background: #fff; }
+.tile.wide { grid-column: span 2; aspect-ratio: 2.1; }
+.borders .tile { aspect-ratio: 2.1; }
+.tile svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.tile[aria-pressed=true] { outline: 3px solid var(--guide); outline-offset: -1px; }
 
 #shelf { display: flex; gap: .45rem; overflow-x: auto; padding: 2px 2px .3rem; scrollbar-width: none; }
 #shelf button {
@@ -105,10 +131,10 @@ textarea {
 #shelf [aria-current=true] { outline: 3px solid var(--guide); outline-offset: -1px; }
 #shelf svg { width: 1.3rem; height: 1.3rem; }
 
-#tools, #run { display: flex; align-items: stretch; gap: .3rem; padding: .45rem max(.75rem, 50% - 20rem) calc(.6rem + env(safe-area-inset-bottom)); background: var(--desk); }
-#tools .add { flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: .1rem; min-width: 0; min-height: 3.4rem; border: 0; border-radius: .6rem; background: none; font-size: .78rem; font-weight: 600; }
+#tools, #run { display: flex; align-items: stretch; gap: .3rem; padding: .45rem max(.5rem, 50% - 20rem) calc(.6rem + env(safe-area-inset-bottom)); background: var(--desk); }
+#tools .add { flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: .1rem; min-width: 0; min-height: 3.4rem; border: 0; border-radius: .6rem; background: none; font-size: .75rem; font-weight: 600; }
 #times { min-width: var(--tap); border: 1px solid var(--rule); border-radius: .8rem; background: var(--field); font-weight: 700; font-variant-numeric: tabular-nums; }
-#print { flex: 1.7 1 0; min-height: 3.4rem; border: 0; border-radius: .8rem; background: var(--go); color: var(--go-ink); font-size: 1.15rem; font-weight: 800; }
+#print { flex: 1.4 1 0; min-height: 3.4rem; border: 0; border-radius: .8rem; background: var(--go); color: var(--go-ink); font-size: 1.15rem; font-weight: 800; }
 #run { align-items: center; gap: .75rem; min-height: 4.35rem; }
 #run div { flex: 1; display: grid; gap: .3rem; font-weight: 600; }
 #run progress { width: 100%; height: .6rem; accent-color: var(--ink); }
@@ -122,6 +148,11 @@ dialog p { margin: 0; color: var(--soft); }
 dialog .pair { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .2rem .75rem; font-weight: 600; }
 dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 #log { width: 100%; height: 9rem; font: .75rem/1.4 ui-monospace, monospace; }
+#saved-list { display: grid; gap: .4rem; max-height: 42dvh; margin: 0; padding: 2px; overflow-y: auto; list-style: none; }
+#saved-list li { display: grid; grid-template-columns: minmax(0, 1fr) var(--tap); gap: .4rem; }
+#saved-list button { min-height: 3.7rem; padding: .3rem; border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); font-weight: 600; }
+#saved-list li > :first-child { display: flex; align-items: center; gap: .7rem; text-align: left; overflow-wrap: anywhere; }
+#saved-list canvas { flex: none; height: 3rem; max-width: 45%; border-radius: .3rem; background: var(--mat); }
 
 #toast { inset: 4.2rem 0 auto; width: fit-content; max-width: calc(100% - 1.5rem); margin: 0 auto; padding: .7rem 1rem; border: 0; border-radius: .8rem; background: var(--ink); color: #fff; box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .3); }
 #toast button { margin-left: .8rem; padding: 0; border: 0; background: none; color: var(--go); font-weight: 700; }
@@ -147,7 +178,10 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
       <div id="level" class="guide" hidden></div>
       <div id="pick" hidden><button id="grip" aria-label="Drag to resize"></button></div>
     </div>
-    <p id="size"></p>
+    <div id="below">
+      <button id="snap"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8h4v8H5zM15 6h4v12h-4z"/></svg><span></span></button>
+      <p id="size"></p>
+    </div>
   </main>
 
   <section id="desk">
@@ -171,6 +205,10 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
           <label><input type="radio" name="wide" value="0"><span><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="1"/><path d="M10 9h4M10 13h4"/></svg>Across</span></label>
           <label><input type="radio" name="wide" value="1"><span><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 12h10"/></svg>Along</span></label>
         </fieldset>
+      </div>
+      <div class="row">
+        <button class="btn" data-do="save-label">Save</button>
+        <button class="btn" data-do="saved-labels">Open</button>
         <button class="btn end" data-do="remove-label">Delete label</button>
       </div>
     </div>
@@ -209,12 +247,13 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
           <label><input type="radio" name="thick" value="6"><span>Medium</span></label>
           <label><input type="radio" name="thick" value="14"><span>Thick</span></label>
         </fieldset>
-        <fieldset class="seg" aria-label="Corners">
+        <fieldset class="seg" id="corners" aria-label="Corners">
           <label><input type="radio" name="round" value="0"><span>Square</span></label>
           <label><input type="radio" name="round" value="36"><span>Round</span></label>
         </fieldset>
       </div>
       <label class="slide">From edge<input type="range" name="inset" min="0" max="120" step="6"><output data-of="inset"></output></label>
+      <div id="styles" class="tiles borders" aria-label="Style"></div>
     </div>
 
     <div id="for-line" class="panel" hidden>
@@ -225,7 +264,21 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
       </fieldset>
     </div>
 
-    <div id="for-item" class="row" hidden style="margin-top:.55rem">
+    <div id="for-design" class="panel" hidden>
+      <div class="row"><button class="btn" data-do="turn">Turn</button></div>
+      <label class="slide">Width<input type="range" name="w" min="24" max="576" step="6"><output data-of="w"></output></label>
+    </div>
+
+    <div id="for-library" class="panel" hidden>
+      <div class="row">
+        <input type="search" id="find" aria-label="Search designs and borders" placeholder="Search: jar, heart, fragile …" autocomplete="off" enterkeyhint="search">
+        <button class="btn" data-do="designs">Close</button>
+      </div>
+      <div id="groups"></div>
+      <div id="found"></div>
+    </div>
+
+    <div id="for-item" class="row" hidden>
       <button class="btn" data-do="copy">Duplicate</button>
       <button class="btn" data-do="remove">Delete</button>
       <button class="btn end" data-do="done">Done</button>
@@ -235,8 +288,8 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
   <nav id="tools">
     <button class="add" data-do="text"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg>Text</button>
     <button class="add" data-do="picture"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 4.5-4.5 4 4L15 13l5 5"/><circle cx="15.5" cy="9.5" r="1"/></svg>Picture</button>
+    <button class="add" data-do="designs"><svg viewBox="0 0 24 24"><path d="m12 3.5 2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.1l-5.1 2.8L8 13.3 3.8 9.4l5.7-.7z"/></svg>Designs</button>
     <button class="add" data-do="frame"><svg viewBox="0 0 24 24"><rect x="4.5" y="6.5" width="15" height="11" rx="2.5"/></svg>Frame</button>
-    <button class="add" data-do="line"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Line</button>
     <button id="times" aria-label="Copies and darkness"></button>
     <button id="print">Print</button>
   </nav>
@@ -293,19 +346,41 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
   <button class="btn go" data-close>Done</button>
 </div></dialog>
 
+<dialog id="save"><div tabindex="-1" autofocus>
+  <h2>Save this label</h2>
+  <input type="text" id="name" aria-label="Name" placeholder="Name" maxlength="40" autocomplete="off" enterkeyhint="done">
+  <p id="save-words"></p>
+  <div class="row"><button class="btn go" id="save-here">Save</button><button class="btn" id="save-file">Save as a file</button><button class="btn end" data-close>Cancel</button></div>
+</div></dialog>
+
+<dialog id="saved"><div tabindex="-1" autofocus>
+  <h2>Saved labels</h2>
+  <p id="saved-none">Nothing is saved yet. Save keeps the label on the screen under a name. Saved as a file, it can go to another device and be opened there.</p>
+  <ul id="saved-list"></ul>
+  <div class="row"><button class="btn" id="load">Open a file</button><button class="btn" id="backup">All as one file</button></div>
+  <button class="btn go" data-close>Done</button>
+</div></dialog>
+
 <div id="toast" popover="manual" role="status"><span></span><button hidden>Undo</button></div>
 <input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="load-file" accept=".json,application/json" hidden>
 
 <script type="module">
+import { BORDERS } from './borders.js';
+import { DESIGNS, GROUPS } from './designs.js';
+import { FILE_ENDING, pack, unpack } from './file.js';
 import { turned } from './mono.js';
 import { printerLink } from './printer.js';
 import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js';
 import { DOTS, packRows } from './s002.js';
+import { aligner } from './snap.js';
 
 const EDGE = 2 * MM;
 const BETWEEN_COPIES = 3 * MM;
 const STRIP_FEED = 2 * MM;
-const LEAST = { text: 18, picture: 24, line: 24 };
+const LEAST = { text: 18, picture: 24, design: 24, line: 24 };
+/** How far a finger travels, in screen pixels, while a dragged item rests on a line it lines up with. */
+const HOLD = 7;
 
 const $ = (id) => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -346,8 +421,10 @@ function toast(words, undo) {
   toast.timer = setTimeout(hide, undo ? 7000 : 4000);
 }
 
-const settings = { darkness: 12, shift: 0, feed: 200, gap: 10, ...saved('s002.settings', {}) };
+const settings = { darkness: 12, shift: 0, feed: 200, gap: 10, snap: true, ...saved('s002.settings', {}) };
 const labels = saved('s002.labels', []);
+/** The labels saved under a name, newest first, as `{ name, label }`; see plain() for what is kept of a label. */
+const saves = saved('s002.saved', []);
 if (!labels.length) {
   labels.push({ id: uid(), length: 20, wide: 0, items: [
     { id: uid(), type: 'frame', inset: 12, thick: 6, round: 36 },
@@ -357,12 +434,13 @@ if (!labels.length) {
 let label = labels.find((one) => one.id === localStorage.getItem('s002.open')) ?? labels[0];
 let copies = 1;
 let pickedId = null;
+let browsing = false;
 let shown = null;
 let scale = 1;
 let last = JSON.stringify(label);
 const past = [];
 
-const pictures = new Set(labels.flatMap((one) => one.items.map((item) => item.picture)));
+const pictures = new Set([...labels, ...saves.map((one) => one.label)].flatMap((one) => one.items.map((item) => item.picture)));
 for (const key of Object.keys(localStorage)) {
   if (key.startsWith('s002.picture.') && !pictures.has(key.slice(13))) localStorage.removeItem(key);
 }
@@ -388,7 +466,7 @@ function paint() {
 function fit() {
   const [width, height] = sizeOf(label);
   const mat = $('mat');
-  scale = clamp(Math.min((mat.clientWidth - 48) / width, (mat.clientHeight - 76) / height), 0.05, 1);
+  scale = clamp(Math.min((mat.clientWidth - 48) / width, (mat.clientHeight - 92) / height), 0.05, 1);
   Object.assign($('label').style, { width: `${width * scale}px`, height: `${height * scale}px` });
   $('paper').className = label.wide ? 'wide' : 'tall';
   $('size').textContent = label.wide ? `${label.length} × 48 mm` : `48 × ${label.length} mm`;
@@ -423,8 +501,12 @@ function pick(id) {
   }
   pickedId = id;
   const item = picked();
-  for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== `for-${item?.type ?? 'label'}`;
+  if (item) browsing = false;
+  const showing = item?.type ?? (browsing ? 'library' : 'label');
+  for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== `for-${showing}`;
+  $('desk').classList.toggle('browsing', showing === 'library');
   $('for-item').hidden = !item;
+  if (showing === 'frame' && !$('styles').childElementCount) $('styles').innerHTML = [...BORDERS.values()].map(tile).join('');
   fill();
   place();
 }
@@ -437,6 +519,11 @@ function fill() {
     else if (control !== document.activeElement) control.value = item[control.name];
   }
   for (const output of panel.querySelectorAll('[data-of]')) output.textContent = mm(item[output.dataset.of]);
+  if (item.type === 'frame') {
+    const style = item.style ?? 'line';
+    $('corners').hidden = !BORDERS.get(style)?.round;
+    for (const one of $('styles').children) one.setAttribute('aria-pressed', one.dataset.border === style);
+  }
   for (const output of document.querySelectorAll('[data-count] output')) output.textContent = COUNTS[output.parentElement.dataset.count].show();
   $('times').textContent = `${copies}×`;
 }
@@ -473,13 +560,15 @@ function shelf() {
   $('shelf').replaceChildren(...makers, ...labels.map((one) => {
     const tile = document.createElement('button');
     tile.setAttribute('aria-current', one === label);
-    tile.setAttribute('aria-label', one.items.find((item) => item.text)?.text ?? 'Label');
+    tile.setAttribute('aria-label', nameOf(one));
     tile.onclick = () => open(one);
     thumbs.set(one, tile.appendChild(document.createElement('canvas')));
     thumb(thumbs.get(one), one, sourceOf, shelf, 96);
     return tile;
   }));
 }
+
+const nameOf = (one) => one.name ?? one.items.find((item) => item.text)?.text.split('\n')[0].slice(0, 40) ?? 'Label';
 
 function open(next) {
   settle();
@@ -561,8 +650,23 @@ const DO = {
     $('text').select();
   },
   picture: () => $('file').click(),
-  frame() {
-    add({ type: 'frame', inset: MM + 18 * label.items.filter((item) => item.type === 'frame').length, thick: 6, round: 36 });
+  /** A frame without a style is the plain line. */
+  frame(style) {
+    add({ type: 'frame', inset: MM + 18 * label.items.filter((item) => item.type === 'frame').length, thick: 6, round: 36, ...(style && { style }) });
+  },
+  designs() {
+    browsing = !browsing;
+    pick(null);
+    if (browsing) library();
+  },
+  /** A quarter turn clockwise, about the design's middle. */
+  turn() {
+    const item = picked();
+    const middle = [item.x + item.w / 2, item.y + item.h / 2];
+    Object.assign(item, { w: item.h, h: item.w, ratio: 1 / item.ratio, turn: (item.turn + 1) % 4 });
+    Object.assign(item, { x: Math.round(middle[0] - item.w / 2), y: Math.round(middle[1] - item.h / 2) });
+    paint();
+    settle();
   },
   line() {
     const [width, height] = sizeOf(label);
@@ -588,9 +692,19 @@ const DO = {
   'copy-label'() {
     settle();
     labels.unshift({ ...JSON.parse(last), id: uid() });
+    delete labels[0].name;
     for (const item of labels[0].items) item.id = uid();
     open(labels[0]);
     toast('This is a copy. Change it and print.');
+  },
+  'save-label'() {
+    $('name').value = nameOf(label);
+    tellSave();
+    $('save').showModal();
+  },
+  'saved-labels'() {
+    listSaved();
+    $('saved').showModal();
   },
   'remove-label'() {
     const gone = label;
@@ -605,6 +719,72 @@ const DO = {
   },
 };
 
+const PAINT = {
+  f: 'fill="#000" stroke="none"', w: 'fill="#fff" stroke="none"', s: 'fill="none" stroke="#000"', e: 'fill="none" stroke="#fff"',
+  l: 'fill="none" stroke="#000" stroke-linecap="butt" stroke-linejoin="miter"',
+};
+const tiles = new Map();
+
+/** A design or a border as a button that shows it, for the library and for a frame's styles. */
+function tile(one) {
+  if (!tiles.has(one)) {
+    const border = !one.size;
+    const [width, height] = one.size ?? [204, 96];
+    const steps = border ? one.steps(width, height, 6, 0) : one.steps;
+    tiles.set(one, `<button class="tile${!border && width > height * 1.5 ? ' wide' : ''}" data-${border ? 'border' : 'design'}="${one.id}" aria-label="${one.name}${border ? ' border' : ''}">`
+      + `<svg viewBox="0 0 ${width} ${height}">${steps.map(([how, path, wide = 4]) => `<path d="${path}" ${PAINT[how]} stroke-width="${wide}"/>`).join('')}</svg></button>`);
+  }
+  return tiles.get(one);
+}
+
+const SHELVES = { ...GROUPS, borders: 'Borders' };
+/** The plain line is an item of its own kind, which stretches; it stands first among the library's lines. */
+const LINE = '<button class="tile wide" data-do="line" aria-label="Line"><svg viewBox="0 0 96 20"><path d="M6 10h84" stroke="#000" stroke-width="4" stroke-linecap="butt"/></svg></button>';
+$('groups').innerHTML = Object.entries(SHELVES).map(([group, name]) => `<button data-group="${group}">${name}</button>`).join('');
+
+/** Shows one group of the library, or what the words in the search field find in all of it. */
+function library() {
+  const sought = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const group = sought.length ? null : settings.group in SHELVES ? settings.group : Object.keys(SHELVES)[0];
+  const found = (one, more) => sought.every((word) => `${one.name} ${one.words} ${more}`.toLowerCase().includes(word));
+  const designs = [...DESIGNS.values()].filter((one) => (group ? one.group === group : found(one, GROUPS[one.group])));
+  const borders = [...BORDERS.values()].filter((one) => (group ? group === 'borders' : found(one, 'border frame')));
+  for (const chip of $('groups').children) chip.setAttribute('aria-pressed', chip.dataset.group === group);
+  const line = (group ? group === 'lines' : sought.every((word) => 'plain straight line lines rule divider'.includes(word))) ? LINE : '';
+  $('found').innerHTML = (line || designs.length ? `<div class="tiles">${line}${designs.map(tile).join('')}</div>` : '')
+    + (borders.length ? `<div class="tiles borders">${borders.map(tile).join('')}</div>` : '') || '<p>Nothing found. Try another word.</p>';
+  $('found').scrollTop = 0;
+}
+
+/** Puts a design into the middle of the label, 12 mm large where the label has the room, and beside one that still lies there. */
+function drop(design) {
+  const [width, height] = sizeOf(label);
+  const ratio = design.size[1] / design.size[0];
+  const w = Math.round(Math.min(width - 2 * EDGE, Math.min(12 * MM, width - 4 * MM, height - 4 * MM) / Math.sqrt(ratio)));
+  const h = Math.round(w * ratio);
+  const y = Math.round((height - h) / 2);
+  let x = Math.round((width - w) / 2);
+  while (label.items.some((item) => item.type === 'design' && item.x === x && item.y === y)) x += 2 * MM;
+  add({ type: 'design', design: design.id, ratio, turn: 0, x, y, w, h });
+}
+
+$('desk').addEventListener('click', ({ target }) => {
+  const { group, design, border } = target.closest('.tile, [data-group]')?.dataset ?? {};
+  if (group) {
+    settings.group = group;
+    keep('s002.settings', JSON.stringify(settings));
+    $('find').value = '';
+    library();
+  } else if (design) drop(DESIGNS.get(design));
+  else if (border && picked()?.type === 'frame') {
+    if (border === 'line') delete picked().style;
+    else picked().style = border;
+    fill();
+    paint();
+    settle();
+  } else if (border) DO.frame(border === 'line' ? undefined : border);
+});
+
 document.addEventListener('click', ({ target }) => {
   DO[target.closest('[data-do]')?.dataset.do]?.();
   const step = target.closest('[data-step]');
@@ -617,6 +797,7 @@ document.addEventListener('click', ({ target }) => {
 });
 
 $('desk').addEventListener('input', ({ target }) => {
+  if (target === $('find')) return library();
   const item = picked();
   const value = target.name === 'text' || isNaN(target.value) ? target.value : Number(target.value);
   if (!item) return resize(() => { label[target.name] = value; });
@@ -674,13 +855,23 @@ function itemAt(point) {
   return label.items.filter((item) => touched(item, point)).reduce((best, item) => (best && area(best) < area(item) ? best : item), null);
 }
 
-const begin = (kind, item = null, under = item) => ({
-  kind, item, under, moved: false,
-  again: item?.id === pickedId,
-  was: { ...item },
-  box: { ...shown.boxes.get(item?.id) },
-  from: [...touches.values()],
-});
+/** Where an item lines up along one direction: the label's middle and its two margins, each as `[shift, line]`. */
+const lineups = (start, span, whole) => [[whole / 2 - start - span / 2, whole / 2], [EDGE - start, EDGE], [whole - EDGE - start - span, whole - EDGE]];
+
+function begin(kind, item = null, under = item) {
+  const box = { ...shown.boxes.get(item?.id) };
+  const size = sizeOf(label);
+  return {
+    kind, item, under, box, moved: false,
+    again: item?.id === pickedId,
+    was: { ...item },
+    from: [...touches.values()],
+    align: [[box.x, box.w], [box.y, box.h]].map(([start, span], axis) => {
+      const lines = settings.snap && kind === 'drag' ? lineups(start, span, size[axis]) : [];
+      return { lines, ...aligner(lines.map(([shift]) => shift), HOLD / scale) };
+    }),
+  };
+}
 
 /** Scales an item by a factor around a pinned point of the label, then slides it. */
 function scaleItem({ item, was, box }, by, [pinX, pinY], [slideX, slideY] = [0, 0]) {
@@ -690,20 +881,19 @@ function scaleItem({ item, was, box }, by, [pinX, pinY], [slideX, slideY] = [0, 
   const factor = item[grows] / was[grows];
   item.x = Math.round(pinX + (box.x - pinX) * factor + (was.x - box.x) * factor + slideX);
   item.y = Math.round(item.type === 'line' ? was.y + slideY : pinY + (box.y - pinY) * factor + slideY);
-  if (item.type === 'picture') item.h = Math.round(item.w * item.ratio);
+  if ('ratio' in item) item.h = Math.round(item.w * item.ratio);
 }
 
 const GESTURES = {
   miss() {},
-  /** Follows the finger, and catches on the label's middle and on its margins, across and down. */
-  drag({ item, was, box, from }, [at]) {
-    const size = sizeOf(label);
-    const by = [at[0] - from[0][0], at[1] - from[0][1]];
+  /** Follows the finger, and rests on the label's middle and on its margins, across and down; see snap.js. */
+  drag({ item, was, from, align }, [at]) {
+    const by = [0, 0];
     const caught = [null, null];
-    [[box.x, box.w], [box.y, box.h]].forEach(([start, span], axis) => {
-      const catches = [[size[axis] / 2 - start - span / 2, size[axis] / 2], [EDGE - start, EDGE], [size[axis] - EDGE - start - span, size[axis] - EDGE]];
-      const near = catches.find(([shift]) => Math.abs(shift - by[axis]) < 7 / scale);
-      if (near) [by[axis], caught[axis]] = near;
+    align.forEach(({ lines, move }, axis) => {
+      const [shift, held] = move(at[axis] - from[0][axis]);
+      by[axis] = shift;
+      caught[axis] = lines.find(([lineShift]) => lineShift === held)?.[1] ?? null;
     });
     if ('x' in item) item.x = Math.round(was.x + by[0]);
     else caught[0] = null;
@@ -848,6 +1038,137 @@ $('stop').onclick = () => {
   $('stop').textContent = 'Disconnect';
 };
 $('times').onclick = () => $('options').showModal();
+function tellSnap() {
+  $('snap').setAttribute('aria-pressed', settings.snap);
+  $('snap').lastElementChild.textContent = `Auto-align ${settings.snap ? 'on' : 'off'}`;
+}
+$('snap').onclick = () => {
+  settings.snap = !settings.snap;
+  keep('s002.settings', JSON.stringify(settings));
+  tellSnap();
+};
+/** A label as text without what only this device gives it, the ids: two labels that print alike give the same text. */
+const plain = ({ length, wide, items }) => JSON.stringify({ length, wide, items: items.map(({ id, ...item }) => item) });
+
+function tellSave() {
+  const name = $('name').value.trim();
+  const there = saves.some((one) => one.name === name);
+  $('save-here').disabled = $('save-file').disabled = !name;
+  $('save-words').textContent = !there ? 'Open brings it back, as it is now.' : name === label.name ? 'This replaces what was saved under this name before.' : `“${name}” is saved already. Saving replaces it.`;
+}
+
+/** Saves the label on the screen under a name, in place of what was saved under it; the label then carries the name. */
+function save(name) {
+  settle();
+  const others = saves.filter((one) => one.name !== name);
+  saves.splice(0, saves.length, { name, label: JSON.parse(plain(label)) }, ...others);
+  label.name = name;
+  last = JSON.stringify(label);
+  shelf();
+  return keep('s002.saved', JSON.stringify(saves)) && keep('s002.labels', JSON.stringify(labels));
+}
+
+/** Opens a saved label as a label to work on: the one that is still as it was saved, or a new copy. */
+function load(one) {
+  const fresh = { ...JSON.parse(JSON.stringify(one.label)), id: uid(), name: one.name };
+  for (const item of fresh.items) item.id = uid();
+  const there = labels.find((other) => other.name === one.name && plain(other) === plain(one.label));
+  if (!there) labels.unshift(fresh);
+  open(there ?? fresh);
+}
+
+function listSaved() {
+  $('saved-none').hidden = saves.length > 0;
+  $('backup').hidden = !saves.length;
+  $('saved-list').replaceChildren(...saves.map((one) => {
+    const row = document.createElement('li');
+    const [opens, deletes] = [row.appendChild(document.createElement('button')), row.appendChild(document.createElement('button'))];
+    const small = opens.appendChild(document.createElement('canvas'));
+    thumb(small, one.label, sourceOf, () => thumb(small, one.label, sourceOf, () => {}, 96), 96);
+    opens.append(one.name);
+    opens.onclick = () => {
+      load(one);
+      $('saved').close();
+    };
+    deletes.textContent = '✕';
+    deletes.setAttribute('aria-label', `Delete ${one.name}`);
+    deletes.onclick = () => {
+      const at = saves.indexOf(one);
+      saves.splice(at, 1);
+      keep('s002.saved', JSON.stringify(saves));
+      listSaved();
+      toast(`“${one.name}” is no longer saved.`, () => {
+        saves.splice(at, 0, one);
+        keep('s002.saved', JSON.stringify(saves));
+        listSaved();
+      });
+    };
+    return row;
+  }));
+}
+
+/** Hands the browser a file of saved labels to keep or send on, each with the pictures it shows. */
+function download(name, ones) {
+  const text = pack(ones.map((one) => ({ ...one, pictures: Object.fromEntries(one.label.items.filter((item) => item.picture).map((item) => [item.picture, sourceOf(item.picture)])) })));
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = `${name.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'label'}${FILE_ENDING}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+$('name').oninput = tellSave;
+$('name').onkeydown = (event) => event.key === 'Enter' && $('save-here').click();
+$('save-here').onclick = () => {
+  const name = $('name').value.trim();
+  if (!save(name)) return;
+  $('save').close();
+  toast(`Saved as “${name}”.`);
+};
+$('save-file').onclick = () => {
+  const name = $('name').value.trim();
+  if (!save(name)) return;
+  $('save').close();
+  download(name, [saves[0]]);
+  toast(`Saved as “${name}”. The file is with this device's downloads.`);
+};
+$('backup').onclick = () => download('S002 labels', saves);
+$('load').onclick = () => $('load-file').click();
+
+/**
+ * Takes the labels of a file into the saved ones. A label that is saved already is not saved twice, and one whose
+ * name is taken by another label gets a number behind its name. A file with one label opens it.
+ */
+$('load-file').addEventListener('change', async () => {
+  const [file] = $('load-file').files;
+  $('load-file').value = '';
+  if (!file) return;
+  try {
+    const read = unpack(await file.text());
+    const taken = read.map(({ name, label: one, pictures: sent }) => {
+      const keys = new Map(Object.entries(sent).map(([key, address]) => [key, sourceOf(key) === address ? key : uid()]));
+      for (const [key, mine] of keys) {
+        if (mine !== key && !keep(`s002.picture.${mine}`, sent[key])) throw new Error('This device has no room left for the pictures in this file.');
+      }
+      for (const item of one.items.filter((each) => each.picture)) item.picture = keys.get(item.picture);
+      const same = saves.find((other) => plain(other.label) === plain(one));
+      if (same) return same;
+      let free = name;
+      for (let count = 2; saves.some((other) => other.name === free); count++) free = `${name} ${count}`;
+      saves.unshift({ name: free, label: one });
+      return saves[0];
+    });
+    keep('s002.saved', JSON.stringify(saves));
+    listSaved();
+    if (taken.length > 1) return toast(`${taken.length} labels from the file are with the saved labels now.`);
+    load(taken[0]);
+    $('saved').close();
+    toast(`Opened “${taken[0].name}” from the file.`);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
 $('printer').onclick = () => $('settings').showModal();
 $('connect').onclick = () => (printer.state === 'off' ? ready().catch(failed) : printer.disconnect());
 $('feed').onclick = () => ready().then(() => printer.feed(settings.feed)).catch(failed);
@@ -868,6 +1189,7 @@ $('copy').onclick = async () => {
 
 for (const sheet of document.querySelectorAll('dialog')) {
   sheet.addEventListener('input', ({ target }) => {
+    if (target.type !== 'radio') return;
     settings[target.name] = Number(target.value);
     keep('s002.settings', JSON.stringify(settings));
   });
@@ -879,6 +1201,7 @@ for (const sheet of document.querySelectorAll('dialog')) {
 
 new ResizeObserver(fit).observe($('mat'));
 tellPrinter();
+tellSnap();
 pick(null);
 fit();
 paint();

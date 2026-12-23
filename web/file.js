@@ -1,0 +1,51 @@
+/**
+ * Labels as a file that leaves the device and comes back:
+ * `{ "s002-labels": 1, labels: [{ name, label: { length, wide, items }, pictures }] }`, where `pictures` holds the
+ * pictures the items name, as data URLs by their key.
+ */
+const number = (least, most) => (value) => typeof value === 'number' && value >= least && value <= most;
+const oneOf = (...values) => (value) => values.includes(value);
+const words = (value) => typeof value === 'string' && value.length <= 4000;
+const place = number(-4800, 4800);
+const span = number(1, 2400);
+const thick = oneOf(3, 6, 14);
+const ratio = number(0.01, 100);
+
+/** What an item of each type must hold to be drawn; a file is foreign, and one bad number can hang the page. */
+const ITEMS = {
+  text: { text: words, x: place, y: place, size: span, weight: oneOf(400, 700, 900), align: oneOf('left', 'center', 'right') },
+  picture: { picture: words, ratio, method: oneOf('photo', 'pattern', 'solid'), light: number(-100, 100), x: place, y: place, w: span, h: span },
+  design: { design: words, ratio, turn: oneOf(0, 1, 2, 3), x: place, y: place, w: span, h: span },
+  frame: { inset: number(0, 288), thick, round: oneOf(0, 36), style: (value) => value === undefined || words(value) },
+  line: { x: place, y: place, w: span, thick },
+};
+
+export const FILE_ENDING = '.s002.json';
+
+/** The file's text for labels given as `{ name, label, pictures }`. */
+export const pack = (labels) => JSON.stringify({ 's002-labels': 1, labels });
+
+/**
+ * Reads a file's text back into `{ name, label, pictures }`, keeping only what the page can draw: items of a kind
+ * it knows with every value in range, and pictures that are pictures. Throws with words for the user when the
+ * text is not such a file.
+ */
+export function unpack(text) {
+  let file = null;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    // Falls through to the same words as a file of another kind.
+  }
+  if (file?.['s002-labels'] !== 1 || !Array.isArray(file.labels)) throw new Error('This file does not hold labels from this page.');
+  const labels = file.labels.filter((one) => Array.isArray(one?.label?.items) && number(10, 200)(one.label.length)).map(({ name, label, pictures }) => {
+    const kept = Object.fromEntries(Object.entries(pictures ?? {}).filter(([, address]) => typeof address === 'string' && address.startsWith('data:image/')));
+    const items = label.items
+      .filter((item) => ITEMS[item?.type] && Object.entries(ITEMS[item.type]).every(([field, fits]) => fits(item[field])))
+      .filter((item) => item.type !== 'picture' || item.picture in kept)
+      .map((item) => Object.fromEntries(['type', ...Object.keys(ITEMS[item.type])].filter((field) => item[field] !== undefined).map((field) => [field, item[field]])));
+    return { name: (typeof name === 'string' && name.trim().slice(0, 40)) || 'Label', label: { length: Math.round(label.length), wide: label.wide ? 1 : 0, items }, pictures: kept };
+  });
+  if (!labels.length) throw new Error('This file holds no label that this page can read.');
+  return labels;
+}
