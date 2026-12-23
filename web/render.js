@@ -1,0 +1,147 @@
+import { brightness, toDots } from './mono.js';
+import { DOTS } from './s002.js';
+
+export const MM = 12;
+const FONT = 'system-ui, Roboto, sans-serif';
+const LINE_HEIGHT = 1.15;
+
+const sheet = new OffscreenCanvas(1, 1);
+const pen = sheet.getContext('2d', { willReadFrequently: true });
+const loading = new Map();
+const converted = new WeakMap();
+
+/** A label's size in dots. Across the roll it is as wide as the print head; along the roll the head is its height. */
+export const sizeOf = (label) => (label.wide ? [label.length * MM, DOTS] : [DOTS, label.length * MM]);
+
+function blank(width, height) {
+  sheet.width = width;
+  sheet.height = height;
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, width, height);
+  pen.fillStyle = pen.strokeStyle = '#000';
+  pen.imageSmoothingEnabled = false;
+  pen.textBaseline = 'middle';
+}
+
+const dotsOf = (width, height) => ({ width, height, dots: toDots(brightness(pen.getImageData(0, 0, width, height).data), width) });
+
+const KINDS = {
+  text(item) {
+    pen.font = `${item.weight} ${item.size}px ${FONT}`;
+    pen.textAlign = item.align;
+    const lines = item.text.split('\n');
+    const height = item.size * LINE_HEIGHT;
+    lines.forEach((line, at) => pen.fillText(line, item.x, item.y + (at + 0.5) * height));
+    const w = Math.max(item.size / 2, ...lines.map((line) => pen.measureText(line).width));
+    return { x: item.x - (item.align === 'center' ? w / 2 : item.align === 'right' ? w : 0), y: item.y, w, h: lines.length * height };
+  },
+  /** A picture becomes dots at the size it prints, and is laid down as those dots: scaling them afterwards would blur them. */
+  picture(item, width, height, sources, redraw) {
+    let image = loading.get(item.picture);
+    if (!image) {
+      image = new Image();
+      image.src = sources(item.picture) ?? '';
+      loading.set(item.picture, image);
+    }
+    if (!image.complete) image.addEventListener('load', redraw, { once: true });
+    else if (image.naturalWidth) {
+      const made = `${item.w} ${item.h} ${item.method} ${item.light}`;
+      let dots = converted.get(item);
+      if (dots?.made !== made) {
+        dots = new OffscreenCanvas(item.w, item.h);
+        const ctx = dots.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, item.w, item.h);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, 0, 0, item.w, item.h);
+        const data = ctx.getImageData(0, 0, item.w, item.h);
+        const black = toDots(brightness(data.data), item.w, item.method, item.light);
+        const pixels = new Uint32Array(data.data.buffer);
+        for (let at = 0; at < pixels.length; at++) pixels[at] = black[at] ? 0xff000000 : 0;
+        ctx.putImageData(data, 0, 0);
+        dots.made = made;
+        converted.set(item, dots);
+      }
+      pen.drawImage(dots, item.x, item.y);
+    }
+    return { x: item.x, y: item.y, w: item.w, h: item.h };
+  },
+  frame(item, width, height) {
+    const edge = item.inset + item.thick / 2;
+    pen.lineWidth = item.thick;
+    pen.beginPath();
+    pen.roundRect(edge, edge, width - 2 * edge, height - 2 * edge, item.round);
+    pen.stroke();
+    return { x: item.inset, y: item.inset, w: width - 2 * item.inset, h: height - 2 * item.inset, hollow: true };
+  },
+  line(item) {
+    pen.fillRect(item.x, item.y, item.w, item.thick);
+    return { x: item.x, y: item.y, w: item.w, h: item.thick };
+  },
+};
+
+/**
+ * Draws a label and returns the dots that print (1 = black), with the box of every item for touching it.
+ * `sources(key)` gives a picture's address; `redraw` is called once a picture that was still loading can be drawn.
+ */
+export function draw(label, sources, redraw) {
+  const [width, height] = sizeOf(label);
+  blank(width, height);
+  const boxes = new Map();
+  for (const item of label.items) boxes.set(item.id, KINDS[item.type](item, width, height, sources, redraw));
+  return { ...dotsOf(width, height), boxes };
+}
+
+/** Shows dots on a canvas, one pixel to a dot. */
+export function show(canvas, { width, height, dots }) {
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const image = new ImageData(width, height);
+  const pixels = new Uint32Array(image.data.buffer);
+  for (let at = 0; at < dots.length; at++) pixels[at] = dots[at] ? 0xff000000 : 0xffffffff;
+  canvas.getContext('2d').putImageData(image, 0, 0);
+}
+
+/** Draws a label small, at most `tall` pixels high and 2.4 times as wide. */
+export function thumb(canvas, label, sources, redraw, tall) {
+  const { width, height } = draw(label, sources, redraw);
+  const by = Math.min(tall / height, (tall * 2.4) / width);
+  canvas.width = Math.round(width * by);
+  canvas.height = Math.round(height * by);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sheet, 0, 0, canvas.width, canvas.height);
+}
+
+/**
+ * The calibration strip, to be printed unmoved and with `feed` dots of paper after it. Across the top a scale in
+ * millimetres from the middle of the print head: where the strip folds in half lengthwise lies the middle of the
+ * paper. Below it lines numbered by how many millimetres the paper has moved since the head printed them, once the
+ * strip is out: the line at the tear-off edge carries the feed that brings a label's end there.
+ */
+export function calibrationStrip(feed) {
+  const height = 36 * MM;
+  blank(DOTS, height);
+  pen.fillRect(0, 6, DOTS, 3);
+  pen.fillRect(0, 6, 3, 40);
+  pen.fillRect(DOTS - 3, 6, 3, 40);
+  pen.fillRect(DOTS / 2 - 2, 6, 4, 50);
+  pen.font = `700 30px ${FONT}`;
+  pen.textAlign = 'center';
+  for (let half = -46; half <= 46; half++) {
+    const x = DOTS / 2 + half * (MM / 2);
+    pen.fillRect(x - 1, 6, 2, half % 10 === 0 ? 36 : half % 2 === 0 ? 22 : Math.abs(half) < 12 ? 11 : 0);
+    if (half % 10 === 0) pen.fillText(half ? `${half > 0 ? '+' : '−'}${Math.abs(half / 2)}` : '0', x, 80);
+  }
+  pen.font = `700 36px ${FONT}`;
+  pen.textAlign = 'left';
+  for (let mm = Math.ceil(feed / MM); mm <= 26; mm++) {
+    const y = height - 1 - (mm * MM - feed);
+    pen.fillRect(30, y - 1, mm % 5 === 0 ? 120 : 60, 3);
+    if (mm % 5 === 0) pen.fillText(mm, 166, y);
+  }
+  pen.font = `24px ${FONT}`;
+  ['Sideways: fold the strip', 'in half lengthwise, read', 'the scale at the fold.', '', 'Feed: read the line at', 'the tear-off edge.']
+    .forEach((words, at) => pen.fillText(words, 270, 200 + at * 32));
+  return dotsOf(DOTS, height);
+}

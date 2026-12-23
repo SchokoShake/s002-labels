@@ -20,8 +20,9 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 
 ## Map
 
-- `web/index.html`: the printer test page. `web/s002.js`: message builder and reply reader.
-- `test/`: byte checks. `s002-labels.service`: template for the user service.
+- `web/index.html`: the label designer. `web/test/index.html`: the printer test page, kept for diagnosing the printer.
+- `web/s002.js`: message builder and reply reader. `web/pacing.js`: writes a job by the chip's allowance. `web/printer.js`: the designer's connection. `web/render.js`, `web/mono.js`: a label as dots.
+- `test/`: checks of the bytes, the black-and-white conversion and the pacing. `s002-labels.service`: template for the user service.
 - `docs/vendor-app.md`: what the vendor app sends and how the printer's replies read; read it before changing messages or the way of writing.
 
 ## Maintaining this file

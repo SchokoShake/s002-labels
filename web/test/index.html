@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S002 printer test</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --ink: #1b1b18; --paper: #f6f5f1; --card: #fff; --line: #d9d7cf; --soft: #66645c;
+  --accent: #1f5fd1; --good: #1a7f46; --bad: #b3361f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #eceae4; --paper: #151513; --card: #1f1f1c; --line: #383732; --soft: #a3a198;
+    --accent: #7aa7ff; --good: #5bd08a; --bad: #ff8a73;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
+p, ul, ol { margin: 0 0 .7rem; }
+ul, ol { padding-left: 1.3rem; }
+code { font: .92em ui-monospace, Menlo, Consolas, monospace; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin-top: 1rem; }
+section > :last-child { margin-bottom: 0; }
+.step {
+  display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; margin-right: .3rem;
+  border-radius: 50%; background: var(--ink); color: var(--paper); font-size: .95rem;
+}
+button {
+  font: inherit; font-weight: 600; padding: .65rem 1.1rem; border-radius: .5rem; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--card);
+}
+button.quiet { background: transparent; border-color: var(--line); color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
+label, .over { color: var(--soft); font-size: .92rem; margin-left: .4rem; }
+label { white-space: nowrap; }
+label.wide { display: block; margin: 0 0 .4rem; white-space: normal; }
+select { font: inherit; max-width: 100%; }
+.over { display: block; margin: .35rem 0 0; }
+strong.good, .checks .good::before { color: var(--good); }
+strong.bad, .checks .bad::before { color: var(--bad); }
+.checks { list-style: none; padding: 0; color: var(--soft); font-size: .95rem; }
+.checks .good::before { content: "✓ "; font-weight: 700; }
+.checks .bad::before { content: "✗ "; font-weight: 700; }
+.result { padding: .6rem .8rem; border-left: 4px solid var(--line); border-radius: .3rem; background: var(--paper); font-weight: 600; }
+.result:empty { display: none; }
+.result.good { border-color: var(--good); }
+.result.bad { border-color: var(--bad); }
+#log {
+  display: block; width: 100%; min-height: 20rem; margin-bottom: .7rem; padding: .6rem; resize: vertical;
+  border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); color: var(--ink);
+  font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>S002 printer test</h1>
+  <p>The third experiment with the ORGSTA S002 mini sticker printer. The first one printed nothing. In the second the printer did not send a single message, so nothing that test tried counts. Two things differed from the first: the page listened another way, and the printer was charging. This page listens the first test's way again, and step 1 says whether the printer talks. Whatever happens, the log at the bottom has it: copy it and send it back.</p>
+  <ul class="checks" id="checks"></ul>
+  <p>Use Chrome on Android or on a computer. On an iPhone, Safari cannot use Bluetooth from a web page: install the free <strong>Bluefy</strong> browser and open this address in it. Chrome on Linux needs “Experimental Web Platform features” switched on at <code>chrome://flags</code> first.</p>
+
+  <section>
+    <h2>Before you start</h2>
+    <ul>
+      <li>Unplug the charging cable. While it charges, the light blinks green whether the printer is on or off.</li>
+      <li>Switch the printer on (hold its button for 1.5 seconds), then double-press the button: it prints a QR code. That shows it is on and has paper.</li>
+      <li>Close the Snap &amp; Tag app completely (swipe it away), or switch Bluetooth off on the phone that has it. The printer accepts one connection at a time.</li>
+      <li>No pairing in the system's Bluetooth settings is needed.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="step">1</span> Find the printer</h2>
+    <p><button id="find">Find printer</button> <label><input type="checkbox" id="everything"> Show every Bluetooth device nearby</label></p>
+    <label class="wide"><input type="checkbox" id="only01"> Listen on FF01 only, as the second test did. Leave it unticked until step 5.</label>
+    <p><strong class="good">Good:</strong> the browser's list shows <code>S002</code>. After you choose it, the page lists everything the printer offers and waits up to 8 seconds. The result here then says that the printer talks, and gives its status in words.</p>
+    <p><strong class="bad">If not:</strong> No <code>S002</code> in the list: tick the first box, look again, and see whether the printer shows under another name. Connected but silent: do what the result says, then press “Find printer” again. Found, but no FF00: copy the log, it lists what the printer offers instead.</p>
+    <p class="result" id="find-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span> Check that the printer hears this page</h2>
+    <p><button id="ask">Ask the connect questions</button> <span class="over via"></span></p>
+    <p>The page asks what the vendor app asks right after connecting: the firmware version and the serial number, and over Low Energy the flow-control token first. Over Low Energy it tries both ways of writing, about three seconds each, and stops at the first one the printer answers.</p>
+    <p><strong class="good">Good:</strong> the result here names the firmware version or the serial number, and the way of writing that worked. The status the printer sends by itself every five seconds does not count as an answer.</p>
+    <p><strong class="bad">If not:</strong> No answer in either way: still try step 3 once with each write method below, because paper that moves is proof too. If no paper moves either, go on below step 4.</p>
+    <p class="result" id="ask-result" role="status"></p>
+    <label class="wide">Low Energy write method, in 20-byte pieces
+      <select id="how">
+        <option value="quiet">without confirmations (the vendor's way)</option>
+        <option value="confirmed">each piece confirmed by the printer</option>
+      </select>
+    </label>
+    <p class="over">Step 2 sets it by itself. Change it only to try step 3 the other way.</p>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span> Feed paper only</h2>
+    <p><button id="feed">Feed paper</button> <span class="over via"></span></p>
+    <p>One message of 12 bytes and nothing else, so its result cannot be blurred by the picture data.</p>
+    <p><strong class="good">Good:</strong> about 17 mm of blank paper comes out. Then the printer carries out commands from this page: go on with step 4.</p>
+    <p><strong class="bad">If not:</strong> Nothing moves: choose the other write method in step 2 and press again. Still nothing: go on below step 4.</p>
+    <p class="result" id="feed-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2><span class="step">4</span> Print the test bar</h2>
+    <p><button id="print">Print test bar</button> <span class="over via"></span></p>
+    <p><strong class="good">Good:</strong> one black line straight across the paper, 48 mm wide and about a third of a millimetre thin, followed by about 17 mm of blank paper. Then the S002 is understood and the label app can be built on it.</p>
+    <p><strong class="bad">If not:</strong> Paper comes out blank although step 3 worked: the picture data did not arrive whole; copy the log. The printer switches itself off: the data came too fast for it; switch it back on, nothing is broken, and send the log. The line is there but shifted sideways or shorter than 48 mm: measure by how much; that is a setting still to be tuned.</p>
+    <p class="result" id="print-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2><span class="step">5</span> Two last checks: why the second test was silent</h2>
+    <p>Do them whatever steps 2 to 4 gave, as long as step 1 said that the printer talks.</p>
+    <ol>
+      <li>Plug the charging cable in, wait 15 seconds, unplug it and wait 10 seconds more. The log shows whether the status messages go on while the printer charges.</li>
+      <li>Tick “Listen on FF01 only” in step 1 and press “Find printer” once more. The result says whether the printer talks that way too.</li>
+    </ol>
+    <p>Then copy the log.</p>
+  </section>
+
+  <section>
+    <h2>If the printer does not print from this page</h2>
+    <p>Two recordings settle what this page cannot find out. Send both along with the log.</p>
+    <p><strong>A. Everything the printer offers, about 5 minutes.</strong> A web page sees only the Bluetooth services it asks for by name; the free app nRF Connect sees them all.</p>
+    <ol>
+      <li>Install “nRF Connect for Mobile” by Nordic Semiconductor from the Play Store.</li>
+      <li>Press “Disconnect” on this page and close Snap &amp; Tag. Leave the printer on.</li>
+      <li>In nRF Connect tap “Scan”, find <code>S002</code> and tap “Connect” next to it.</li>
+      <li>A list of services appears. Tap each line once, so that it unfolds and shows its characteristics.</li>
+      <li>Next to FF01 and FF03 tap the icon with three arrows pointing down. If the printer talks, a value appears under FF01 within five seconds.</li>
+      <li>Take screenshots of the whole list, scrolling down, and send them.</li>
+      <li>Tap “Disconnect” at the top right, or the printer stays taken.</li>
+    </ol>
+    <p><strong>B. What the Snap &amp; Tag app sends while it prints, about 15 minutes.</strong> On Android the app uses a serial connection for the S002, not Low Energy. So this recording proves or corrects the bytes this page sends and shows what the printer answers; it does not show how a job travels over Low Energy.</p>
+    <ol>
+      <li>On the Android phone open Settings, About phone, and tap “Build number” seven times. This unlocks the developer options.</li>
+      <li>In Settings, System, Developer options, set “Enable Bluetooth HCI snoop log” to “Enabled”. Switch Bluetooth off and on again; the recording starts only then.</li>
+      <li>Open Snap &amp; Tag, connect the printer and print one small label.</li>
+      <li>In the developer options tap “Bug report”, choose “Full report” and wait a few minutes for the notification that it is ready.</li>
+      <li>Tap that notification and share the zip file: with the Tailscale app to the computer that serves this page, or by mail or a cloud folder.</li>
+      <li>Set the snoop log back to “Disabled”.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Plan B: Bluetooth serial, from a computer only</h2>
+    <p>The vendor's Android app opens its serial connection to the S002 directly, without pairing. A web page is not allowed to do that: the browser offers a serial port only for a device the system has paired, and Android's settings do not pair the S002. So on the phone this plan has no port. Try it only on a computer whose Bluetooth settings do pair the S002.</p>
+    <ol>
+      <li>Pair the S002 in the computer's Bluetooth settings.</li>
+      <li><button id="serial">Open serial port</button> and choose the S002 in the browser's list. An empty list means the system has no paired serial device to offer.</li>
+      <li>Do steps 2, 3 and 4 above again. They now go over the serial port, and the same results count as good.</li>
+    </ol>
+    <p>This needs Chrome on a computer, version 117 or newer; the check at the top of this page tells you.</p>
+    <p class="result" id="serial-result" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Log</h2>
+    <p><button id="copy">Copy log</button> <button id="clear" class="quiet">Clear</button> <button id="disconnect" class="quiet">Disconnect</button> <span class="over" id="copy-result" role="status"></span></p>
+    <textarea id="log" readonly spellcheck="false" aria-label="Log"></textarea>
+    <p>TX is what this page sent, RX is what the printer sent, both as hexadecimal bytes, with the meaning in words where it is known. Disconnect frees the printer for the Snap &amp; Tag app again.</p>
+  </section>
+</main>
+
+<script type="module">
+import { describe, describeFlowControl, hex, isHeartbeat, messagesForConnection, splitMessages } from '../s002.js';
+
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+// A web page sees only the services it names. The vendor's code knows FF00, FFF0 and FFFF; the two ranges are where
+// the Bluetooth chips of such printers put their own services.
+const ASKED_SERVICES = [
+  ...range(0xae00, 0xafff), ...range(0xfe00, 0xffff), 0xabf0, 0x18f0, 0x180a, 0x180f,
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+];
+const ABILITIES = [
+  'broadcast', 'read', 'writeWithoutResponse', 'write', 'notify', 'indicate', 'authenticatedSignedWrites', 'reliableWrite', 'writableAuxiliaries',
+];
+// The vendor's code first asks the phone for larger packets, which a web page cannot. 20 bytes fit the smallest
+// packet; a longer confirmed write would go out as a long write, which simple Bluetooth chips may not pass on.
+const PIECE = 20;
+const WAYS = {
+  quiet: { put: 'writeValueWithoutResponse', gap: 10, words: 'without confirmations' },
+  confirmed: { put: 'writeValueWithResponse', gap: 0, words: 'with each piece confirmed' },
+};
+const TALK_WAIT = 8000;
+
+const $ = (id) => document.getElementById(id);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const short = (uuid) => (/^0000....-0000-1000-8000-00805f9b34fb$/.test(uuid) ? uuid.slice(4, 8).toUpperCase() : uuid);
+const bytesOf = (view) => new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
+const text = (bytes) => Array.from(bytes, (byte) => (byte >= 32 && byte < 127 ? String.fromCharCode(byte) : '.')).join('');
+
+let link = null;
+let messages = null;
+let unfinished = new Uint8Array(0);
+let answered = null;
+let allowance = null;
+let lastStatus = null;
+
+function log(line) {
+  const now = new Date();
+  $('log').value += `${now.toLocaleTimeString('en-GB')}.${String(now.getMilliseconds()).padStart(3, '0')}  ${line}\n`;
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+function show(step, kind, line) {
+  $(`${step}-result`).className = `result ${kind}`;
+  $(`${step}-result`).textContent = line;
+  if (line) log(`=> ${line}`);
+}
+
+function refresh() {
+  $('find').disabled = !('bluetooth' in navigator);
+  $('serial').disabled = !('serial' in navigator);
+  for (const id of ['ask', 'feed', 'print', 'disconnect']) $(id).disabled = !link;
+  $('how').disabled = !link?.lowEnergy;
+  for (const note of document.querySelectorAll('.via')) {
+    note.textContent = link ? `goes over ${link.over}` : 'connect first: step 1 or plan B';
+  }
+}
+
+/** The printer talks while the page is still listing its services, so what was heard is forgotten only when a connection ends. */
+function setLink(next) {
+  link = next;
+  messages = next && messagesForConnection();
+  if (!next) {
+    unfinished = new Uint8Array(0);
+    allowance = null;
+    lastStatus = null;
+  }
+  refresh();
+}
+
+async function disconnect() {
+  const old = link;
+  setLink(null);
+  await old?.close();
+}
+
+function received(from, bytes) {
+  if (from === 'FF03') {
+    log(`RX FF03: ${hex(bytes)} = ${describeFlowControl(bytes)}`);
+    if (bytes[0] === 1) allowance = (allowance ?? 0) + bytes[1];
+    return;
+  }
+  log(`RX ${from}: ${hex(bytes)}`);
+  if (from !== 'FF01' && from !== 'serial') return;
+  const [found, rest] = splitMessages(Uint8Array.from([...unfinished, ...bytes]));
+  unfinished = rest.length > 4096 ? new Uint8Array(0) : rest;
+  for (const message of found) {
+    const words = describe(message);
+    log(`   = ${words}`);
+    if (isHeartbeat(message)) lastStatus = { words, at: performance.now() };
+    else answered?.(message);
+  }
+}
+
+/** Uses up one of the packets FF03 allows. A write without confirmation waits for one first, at most a second. */
+async function useAllowance(wait) {
+  for (let waited = 0; wait && allowance <= 0 && waited < 1000; waited += 10) await pause(10);
+  if (wait && allowance <= 0) log('   FF03 allowed no packet for a second, writing anyway');
+  if (allowance > 0) allowance--;
+}
+
+async function send(parts) {
+  for (const [name, bytes] of parts) log(`TX ${name}: ${hex(bytes)}`);
+  const started = performance.now();
+  const how = await link.send(Uint8Array.from(parts.flatMap(([, bytes]) => [...bytes])));
+  log(`   written ${how}, done after ${Math.round(performance.now() - started)} ms`);
+}
+
+async function findPrinter() {
+  await disconnect();
+  const everything = $('everything').checked;
+  log(everything ? 'Looking for every Bluetooth device nearby' : 'Looking for a device whose name starts with S002');
+  const device = await navigator.bluetooth.requestDevice({
+    ...(everything ? { acceptAllDevices: true } : { filters: [{ namePrefix: 'S002' }] }),
+    optionalServices: ASKED_SERVICES,
+  });
+  log(`Chosen: "${device.name ?? 'no name'}"`);
+  // Assigned, not added: choosing the same printer again must not stack a second listener.
+  device.ongattserverdisconnected = () => {
+    log('Bluetooth connection closed');
+    if (link?.device === device) setLink(null);
+  };
+  const server = await device.gatt.connect();
+  const only01 = $('only01').checked;
+  log(`Connected. A web page only sees services it asks for by name; this page asks for ${ASKED_SERVICES.length}. `
+    + (only01 ? 'It listens on FF01 only, after the list, as the second test did.' : 'It listens at once on everything that can notify, as the first test did.'));
+  const listen = (name, characteristic) => {
+    characteristic.oncharacteristicvaluechanged = (event) => received(name, bytesOf(event.target.value));
+    return characteristic.startNotifications().then(
+      () => log(`    listening on ${name}`),
+      (error) => log(`    cannot listen on ${name}: ${error.message}`),
+    );
+  };
+
+  let printer = null;
+  const seen = [];
+  const services = await server.getPrimaryServices().catch((error) => {
+    log(`  ${error.message}`);
+    return [];
+  });
+  for (const service of services) {
+    log(`service ${short(service.uuid)}`);
+    const characteristics = await service.getCharacteristics().catch((error) => {
+      log(`  the browser shows no characteristics: ${error.message}`);
+      return [];
+    });
+    const held = {};
+    for (const characteristic of characteristics) {
+      const name = short(characteristic.uuid);
+      held[name] = characteristic;
+      seen.push([name, characteristic]);
+      log(`  characteristic ${name}: ${ABILITIES.filter((ability) => characteristic.properties[ability]).join(', ')}`);
+      if (characteristic.properties.read) {
+        await characteristic.readValue().then(
+          (value) => log(`    value: ${hex(bytesOf(value))} "${text(bytesOf(value))}"`),
+          (error) => log(`    cannot read: ${error.message}`),
+        );
+      }
+      if (!only01 && (characteristic.properties.notify || characteristic.properties.indicate)) await listen(name, characteristic);
+    }
+    if (short(service.uuid) === 'FF00' && held.FF01 && held.FF02) {
+      if (printer) log('  FF00 is offered more than once; this page writes to the first one');
+      printer ??= held;
+    }
+  }
+
+  if (!printer) {
+    device.gatt.disconnect();
+    show('find', 'bad', services.length
+      ? 'This device does not offer FF00 with FF01 and FF02. The log lists what it offers. Copy the log.'
+      : 'This device offers none of the services this page asks for. Copy the log.');
+    return;
+  }
+  const commands = printer.FF02;
+  if (only01) await listen('FF01', printer.FF01);
+  setLink({
+    over: 'Bluetooth Low Energy, FF02',
+    lowEnergy: true,
+    device,
+    async send(bytes) {
+      const way = WAYS[$('how').value];
+      let writes = 0;
+      for (let at = 0; at < bytes.length; at += PIECE, writes++) {
+        if (allowance !== null) await useAllowance(way.gap > 0);
+        await (commands[way.put] ?? commands.writeValue).call(commands, bytes.slice(at, at + PIECE));
+        await pause(way.gap);
+      }
+      return `in ${writes} write${writes === 1 ? '' : 's'} of at most ${PIECE} bytes, ${way.words}`;
+    },
+    close: () => device.gatt.disconnect(),
+  });
+
+  show('find', '', `Connected and listening. Waiting up to ${TALK_WAIT / 1000} seconds for the printer's status …`);
+  for (let waited = 0; link && !lastStatus && waited < TALK_WAIT; waited += 100) await pause(100);
+  log('Descriptors, read back from the printer. 2902 holds 01 00 where the printer has agreed to notify:');
+  for (const [name, characteristic] of seen) {
+    for (const descriptor of await characteristic.getDescriptors().catch(() => [])) {
+      await descriptor.readValue().then(
+        (value) => log(`  ${name} descriptor ${short(descriptor.uuid)}: ${hex(bytesOf(value))}`),
+        (error) => log(`  ${name} descriptor ${short(descriptor.uuid)}: cannot read: ${error.message}`),
+      );
+    }
+  }
+  if (!link) throw new Error('the connection closed while the page was waiting for the printer');
+
+  const chip = allowance === null ? '' : ' Only its Bluetooth chip spoke, on FF03.';
+  if (lastStatus && only01) show('find', 'good', `"${device.name}" talks while this page listens on FF01 only: ${lastStatus.words}. So the way of listening did not cause the second test's silence.`);
+  else if (lastStatus) show('find', 'good', `"${device.name}" is connected and talks: ${lastStatus.words}. Go on with step 2.`);
+  else if (only01) show('find', 'bad', `Connected, but the printer sent no status within ${TALK_WAIT / 1000} seconds.${chip} If it talked a moment ago with the box unticked, listening on FF01 only is what silences it. Copy the log.`);
+  else show('find', 'bad', `Connected, but the printer sent no status within ${TALK_WAIT / 1000} seconds.${chip} This page listens as in the first test, when the printer talked, so the cause is the printer's state. Check “Before you start” again, switch the printer off and on, then press “Find printer” again.`);
+}
+
+async function openSerial() {
+  await disconnect();
+  const port = await navigator.serial.requestPort().catch((error) => {
+    if (error.name !== 'NotFoundError') throw error;
+    throw new Error('No port was chosen. If the browser\'s list was empty, the system has no paired Bluetooth serial device to offer, and a web page cannot open a serial connection to an unpaired printer.');
+  });
+  // Web Serial demands a speed; a Bluetooth serial link ignores it.
+  await port.open({ baudRate: 115200 });
+  log(`Serial port open: ${JSON.stringify(port.getInfo())}`);
+  const writer = port.writable.getWriter();
+  const reader = port.readable.getReader();
+  const mine = {
+    over: 'Bluetooth serial',
+    async send(bytes) {
+      await writer.write(bytes);
+      return 'to the serial port in one piece';
+    },
+    async close() {
+      await reader.cancel();
+      await reading;
+      writer.releaseLock();
+      await port.close();
+    },
+  };
+  const reading = (async () => {
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        received('serial', value);
+      }
+    } catch (error) {
+      log(`Serial port stopped: ${error.message}`);
+    } finally {
+      reader.releaseLock();
+      if (link === mine) setLink(null);
+    }
+  })();
+  setLink(mine);
+  show('serial', 'good', 'Serial port open. Go on with step 2.');
+}
+
+/** Asks the vendor app's connect questions once and returns the printer's answers in words. */
+async function answersToQuestions() {
+  const answers = [];
+  answered = (message) => answers.push(describe(message));
+  try {
+    for (const question of messages.connectQuestions(link.lowEnergy)) {
+      await send([question]);
+      await pause(100);
+    }
+    await pause(2000);
+  } finally {
+    answered = null;
+  }
+  return answers;
+}
+
+async function askQuestions() {
+  const heard = (answers, written) => show('ask', 'good',
+    `The printer hears this page. It answered: ${answers.join('; ')}. The questions were written ${written}. Steps 3 and 4 write the same way: go on with step 3.`);
+  if (!link.lowEnergy) {
+    const answers = await answersToQuestions();
+    if (answers.length) heard(answers, 'to the serial port');
+    else show('ask', 'bad', 'No answer over Bluetooth serial within two seconds. Still try step 3, then copy the log.');
+    return;
+  }
+  for (const [index, how] of Object.keys(WAYS).entries()) {
+    $('how').value = how;
+    show('ask', '', `Way ${index + 1} of 2: writing ${WAYS[how].words} …`);
+    const answers = await answersToQuestions();
+    if (answers.length) return heard(answers, WAYS[how].words);
+  }
+  const talks = lastStatus
+    ? `Its last status message came ${Math.round((performance.now() - lastStatus.at) / 1000)} s ago.`
+    : 'It has sent no status on this connection either.';
+  show('ask', 'bad', `The printer answered none of the questions over Low Energy, in either way of writing. ${talks} Still try step 3 once with each write method. If no paper moves, go on below step 4.`);
+}
+
+async function feedPaper() {
+  await send(messages.feed());
+  show('feed', '', 'Sent. About 17 mm of blank paper must have come out by now. If nothing moved, the printer did not carry out the command.');
+}
+
+async function printBar() {
+  await send(messages.testBar());
+  show('print', '', 'Sent. Look at the paper and compare it with “Good” above.');
+}
+
+const steps = [['find', findPrinter], ['serial', openSerial], ['ask', askQuestions], ['feed', feedPaper], ['print', printBar]];
+for (const [step, action] of steps) {
+  $(step).addEventListener('click', async () => {
+    for (const [id] of steps) $(id).disabled = true;
+    show(step, '', '');
+    try {
+      await action();
+    } catch (error) {
+      const closed = !link && !['find', 'serial'].includes(step);
+      show(step, 'bad', closed
+        ? `The connection closed during this step (${error.message}). If the printer switched itself off, switch it back on, then connect again.`
+        : `${error.name}: ${error.message}`);
+    }
+    refresh();
+  });
+}
+$('how').addEventListener('change', () => log(`Write method chosen by hand: ${WAYS[$('how').value].words}`));
+$('disconnect').addEventListener('click', disconnect);
+$('clear').addEventListener('click', () => { $('log').value = ''; });
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('log').value);
+    $('copy-result').textContent = 'Copied.';
+  } catch {
+    $('log').select();
+    $('copy-result').textContent = 'Could not copy by itself. The log is selected: copy it by hand.';
+  }
+});
+
+function check(ok, line) {
+  const item = $('checks').appendChild(document.createElement('li'));
+  item.className = ok ? 'good' : 'bad';
+  item.textContent = line;
+  log(`${ok ? 'yes' : 'NO'}: ${line}`);
+}
+log(navigator.userAgent);
+check(isSecureContext, 'This page is open on a secure address');
+check('bluetooth' in navigator, 'This browser can use Bluetooth from a web page (steps 1 to 4)');
+check('serial' in navigator, 'This browser can use serial ports from a web page (plan B)');
+navigator.bluetooth?.getAvailability?.().then((on) => check(on, 'Bluetooth is switched on on this device'));
+refresh();
+</script>
+</body>
+</html>

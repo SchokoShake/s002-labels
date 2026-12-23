@@ -9,6 +9,10 @@ const SERIAL = 0x12;
 const TOKEN = 0x80;
 
 const HEARTBEAT = 0xff;
+/** Dots across the print head, 12 to the millimetre. */
+export const DOTS = 576;
+const ROW = DOTS / 8;
+const ROWS_PER_MESSAGE = 4;
 const FLAGS = [
   'switched on', 'Bluetooth connected', 'charging', 'printing', 'paused', 'USB busy', 'Bluetooth busy', 'motor out of step',
   'cover open', 'battery low', 'too hot', 'paper out', 'allowed to print', 'valid paper', 'updating firmware', 'USB connected',
@@ -29,7 +33,7 @@ export function messagesForConnection() {
     counter = (counter + 1) & 0x3f;
     return Uint8Array.from([0x64, command, counter, data.length & 0xff, data.length >> 8, ...data, 0, 0, 0, 0, 0x9b]);
   };
-  const feed = () => ['feed 200 dots', message(FEED, [200, 0])];
+  const feed = (dots = 200) => [`feed ${dots} dots`, message(FEED, [dots & 0xff, dots >> 8])];
   return {
     /** What the vendor app asks right after connecting. Its Low Energy code asks for the flow-control token first. */
     connectQuestions: (lowEnergy) => [
@@ -37,7 +41,18 @@ export function messagesForConnection() {
       ['firmware version question', message(VERSION)],
       ['serial number question', message(SERIAL)],
     ],
-    feed: () => [feed()],
+    feed: (dots) => [feed(dots)],
+    /**
+     * One label as the vendor library builds a page, up to its feed: speed 85, darkness (the app's levels are 7, 12
+     * and 15), then the rows four to a message with the rest unpadded in the last one. `feed` ends the job, also one
+     * that was cancelled. Each message is built only when it is asked for, so a cancelled job leaves no hole in the counter.
+     */
+    *label(rows, darkness) {
+      yield ['speed 85', message(SPEED, [85])];
+      yield [`darkness ${darkness}`, message(DARKNESS, [darkness])];
+      const step = ROW * ROWS_PER_MESSAGE;
+      for (let at = 0; at < rows.length; at += step) yield [`rows from ${at / ROW}`, message(ROWS, rows.subarray(at, at + step))];
+    },
     /** One print job as the vendor library builds it for the S002: four all-black rows of 576 dots, then 200 dots of paper. */
     testBar: () => [
       ['speed 85', message(SPEED, [85])],
@@ -46,6 +61,22 @@ export function messagesForConnection() {
       feed(),
     ],
   };
+}
+
+/** How many bytes `label` and its feed are for these rows. */
+export const labelBytes = (rows) => 11 + 11 + rows.length + 10 * Math.ceil(rows.length / (ROW * ROWS_PER_MESSAGE)) + 12;
+
+/**
+ * Lays dots (1 = black, `width` to a row) into the printer's rows: 72 bytes each, the leftmost dot in the top bit.
+ * `shift` moves the picture to the right by that many dots; what leaves the print head is cut off.
+ */
+export function packRows(dots, width, shift = 0) {
+  const rows = new Uint8Array((dots.length / width) * ROW);
+  for (let at = 0; at < dots.length; at++) {
+    const x = (at % width) + shift;
+    if (dots[at] && x >= 0 && x < DOTS) rows[Math.floor(at / width) * ROW + (x >> 3)] |= 0x80 >> (x & 7);
+  }
+  return rows;
 }
 
 /** Cuts complete messages (64 … 9B) out of received bytes; returns them and the unfinished rest. */
@@ -67,6 +98,16 @@ export function splitMessages(bytes) {
 
 /** The printer sends its status by itself every few seconds, so a heartbeat never counts as the answer to a question. */
 export const isHeartbeat = (message) => message[1] === HEARTBEAT;
+
+/** What a heartbeat tells the page to act on: the battery, and what stops a job as the vendor app counts it. */
+export function statusOf(heartbeat) {
+  const flags = heartbeat[7] | (heartbeat[8] << 8);
+  return {
+    battery: heartbeat.length >= 18 ? heartbeat[12] : null,
+    printing: Boolean(flags & (1 << 3)),
+    stops: [8, 9, 10, 11].filter((bit) => flags & (1 << bit)).map((bit) => FLAGS[bit]),
+  };
+}
 
 /** Says in words what one message from the printer holds, read the way the vendor library reads it. */
 export function describe(message) {

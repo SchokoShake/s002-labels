@@ -2,516 +2,887 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>S002 printer test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1d5a4b">
+<title>S002 labels</title>
 <link rel="icon" href="data:,">
 <style>
 :root {
-  color-scheme: light dark;
-  --ink: #1b1b18; --paper: #f6f5f1; --card: #fff; --line: #d9d7cf; --soft: #66645c;
-  --accent: #1f5fd1; --good: #1a7f46; --bad: #b3361f;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #eceae4; --paper: #151513; --card: #1f1f1c; --line: #383732; --soft: #a3a198;
-    --accent: #7aa7ff; --good: #5bd08a; --bad: #ff8a73;
-  }
+  --mat: #1d5a4b; --mat-deep: #164a3d; --mat-ink: #d7ece3; --mat-fine: rgb(255 255 255 / .06); --mat-rule: rgb(255 255 255 / .15);
+  --desk: #eef2ef; --ink: #10231d; --soft: #566963; --rule: #c9d5cf; --field: #fff;
+  --go: #ffd23f; --go-ink: #2a2100; --guide: #e6007e;
+  --tap: 2.9rem;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
-main { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
-h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
-h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
-p, ul, ol { margin: 0 0 .7rem; }
-ul, ol { padding-left: 1.3rem; }
-code { font: .92em ui-monospace, Menlo, Consolas, monospace; }
-section { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin-top: 1rem; }
-section > :last-child { margin-bottom: 0; }
-.step {
-  display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; margin-right: .3rem;
-  border-radius: 50%; background: var(--ink); color: var(--paper); font-size: .95rem;
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--mat); color: var(--ink); font: 1rem/1.35 system-ui, sans-serif;
+  overscroll-behavior: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-button {
-  font: inherit; font-weight: 600; padding: .65rem 1.1rem; border-radius: .5rem; cursor: pointer;
-  border: 1px solid var(--accent); background: var(--accent); color: var(--card);
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--guide); outline-offset: 2px; }
+
+.app { height: 100dvh; display: grid; grid-template-rows: auto minmax(8rem, 1fr) auto auto; }
+
+header { display: flex; justify-content: space-between; padding: max(.5rem, env(safe-area-inset-top)) .75rem .5rem; }
+header button {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: var(--tap); padding: 0 .9rem;
+  border: 1px solid var(--mat-rule); border-radius: 99px; background: var(--mat-deep); color: var(--mat-ink); font-weight: 600;
 }
-button.quiet { background: transparent; border-color: var(--line); color: var(--ink); }
-button:disabled { opacity: .45; cursor: default; }
-label, .over { color: var(--soft); font-size: .92rem; margin-left: .4rem; }
-label { white-space: nowrap; }
-label.wide { display: block; margin: 0 0 .4rem; white-space: normal; }
-select { font: inherit; max-width: 100%; }
-.over { display: block; margin: .35rem 0 0; }
-strong.good, .checks .good::before { color: var(--good); }
-strong.bad, .checks .bad::before { color: var(--bad); }
-.checks { list-style: none; padding: 0; color: var(--soft); font-size: .95rem; }
-.checks .good::before { content: "✓ "; font-weight: 700; }
-.checks .bad::before { content: "✗ "; font-weight: 700; }
-.result { padding: .6rem .8rem; border-left: 4px solid var(--line); border-radius: .3rem; background: var(--paper); font-weight: 600; }
-.result:empty { display: none; }
-.result.good { border-color: var(--good); }
-.result.bad { border-color: var(--bad); }
-#log {
-  display: block; width: 100%; min-height: 20rem; margin-bottom: .7rem; padding: .6rem; resize: vertical;
-  border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); color: var(--ink);
-  font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+header button:disabled { opacity: .35; }
+#printer::before { content: ""; width: .6rem; height: .6rem; border: 2px solid; border-radius: 50%; }
+#printer[data-state=ready]::before { background: #7dffb0; border-color: #7dffb0; }
+#printer[data-state=trouble]::before, #printer[data-state=silent]::before { background: var(--go); border-color: var(--go); }
+
+#mat {
+  --mm: 6px; --x: 0px; --y: 0px;
+  position: relative; display: grid; place-content: center; justify-items: center; gap: .7rem; overflow: hidden;
+  background:
+    linear-gradient(var(--mat-rule) 1px, transparent 1px) var(--x) var(--y) / calc(var(--mm) * 10) calc(var(--mm) * 10),
+    linear-gradient(90deg, var(--mat-rule) 1px, transparent 1px) var(--x) var(--y) / calc(var(--mm) * 10) calc(var(--mm) * 10),
+    linear-gradient(var(--mat-fine) 1px, transparent 1px) var(--x) var(--y) / calc(var(--mm) * 5) calc(var(--mm) * 5),
+    linear-gradient(90deg, var(--mat-fine) 1px, transparent 1px) var(--x) var(--y) / calc(var(--mm) * 5) calc(var(--mm) * 5);
+}
+#paper { position: relative; background: #fff; touch-action: none; filter: drop-shadow(0 .35rem .6rem rgb(0 0 0 / .35)); }
+#paper canvas { display: block; }
+#paper::before, #paper::after { content: ""; position: absolute; }
+#paper.tall::before, #paper.tall::after {
+  left: 0; right: 0; height: 4px;
+  background: conic-gradient(from -45deg at 50% 100%, #fff 90deg, transparent 0) 0 0 / 8px 4px repeat-x;
+}
+#paper.tall::before { top: -4px; transform: scaleY(-1); }
+#paper.tall::after { bottom: -4px; }
+#paper.wide::before, #paper.wide::after {
+  top: 0; bottom: 0; width: 4px;
+  background: conic-gradient(from 225deg at 100% 50%, #fff 90deg, transparent 0) 0 0 / 4px 8px repeat-y;
+}
+#paper.wide::before { left: -4px; transform: scaleX(-1); }
+#paper.wide::after { right: -4px; }
+#size { margin: 0; color: var(--mat-ink); font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+#pick { position: absolute; outline: 2px solid var(--guide); outline-offset: 3px; pointer-events: none; }
+#grip { position: absolute; right: -1.7rem; bottom: -1.7rem; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; }
+#grip::after { content: ""; position: absolute; inset: .75rem; border: 3px solid var(--guide); border-radius: 50%; background: #fff; }
+.guide { position: absolute; background: var(--guide); pointer-events: none; }
+#down { top: -1rem; bottom: -1rem; width: 1px; }
+#level { left: -1rem; right: -1rem; height: 1px; }
+#lost { position: absolute; background: repeating-linear-gradient(45deg, var(--guide) 0 1px, #fff 1px 5px); pointer-events: none; }
+
+#desk { max-height: 46dvh; overflow-y: auto; padding: .7rem .75rem .2rem; border-radius: 1rem 1rem 0 0; background: var(--desk); }
+.panel, #for-item { max-width: 40rem; margin-inline: auto; }
+.panel { display: grid; gap: .55rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.row .end { margin-left: auto; }
+.btn { min-height: var(--tap); padding: 0 1rem; border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); color: var(--ink); font-weight: 600; text-decoration: none; display: inline-grid; place-items: center; }
+.btn.go { border-color: var(--go); background: var(--go); color: var(--go-ink); }
+.seg { display: inline-flex; min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); }
+.seg label { flex: 1 1 auto; display: grid; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: flex; align-items: center; justify-content: center; gap: .35rem; min-width: var(--tap); min-height: var(--tap); padding: 0 .75rem; font-weight: 600; }
+.seg input:checked + span { background: var(--ink); color: #fff; }
+.seg input:focus-visible + span { outline: 2px solid var(--guide); outline-offset: -3px; }
+.slide { display: grid; grid-template-columns: 4.6rem 1fr 4.6rem; align-items: center; gap: .5rem; font-weight: 600; white-space: nowrap; }
+.slide input { width: 100%; height: var(--tap); margin: 0; accent-color: var(--ink); }
+.slide output, .count output { font-variant-numeric: tabular-nums; }
+.slide output { text-align: right; color: var(--soft); }
+.count { display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); }
+.count button { width: var(--tap); height: var(--tap); border: 0; background: none; font-size: 1.4rem; font-weight: 600; }
+.count output { min-width: 4.2rem; text-align: center; font-weight: 700; }
+textarea {
+  width: 100%; min-height: var(--tap); max-height: 7rem; padding: .65rem .75rem; resize: none; field-sizing: content;
+  border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); font-size: 1.05rem; user-select: text; -webkit-user-select: text;
+}
+
+#shelf { display: flex; gap: .45rem; overflow-x: auto; padding: 2px 2px .3rem; scrollbar-width: none; }
+#shelf button {
+  flex: none; display: grid; place-items: center; height: 3.7rem; min-width: 3.7rem; padding: .35rem;
+  border: 0; border-radius: .55rem; background: var(--mat); color: var(--mat-ink); font-size: .78rem; font-weight: 600;
+}
+#shelf canvas { display: block; height: 3rem; }
+#shelf [aria-current=true] { outline: 3px solid var(--guide); outline-offset: -1px; }
+#shelf svg { width: 1.3rem; height: 1.3rem; }
+
+#tools, #run { display: flex; align-items: stretch; gap: .3rem; padding: .45rem max(.75rem, 50% - 20rem) calc(.6rem + env(safe-area-inset-bottom)); background: var(--desk); }
+#tools .add { flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: .1rem; min-width: 0; min-height: 3.4rem; border: 0; border-radius: .6rem; background: none; font-size: .78rem; font-weight: 600; }
+#times { min-width: var(--tap); border: 1px solid var(--rule); border-radius: .8rem; background: var(--field); font-weight: 700; font-variant-numeric: tabular-nums; }
+#print { flex: 1.7 1 0; min-height: 3.4rem; border: 0; border-radius: .8rem; background: var(--go); color: var(--go-ink); font-size: 1.15rem; font-weight: 800; }
+#run { align-items: center; gap: .75rem; min-height: 4.35rem; }
+#run div { flex: 1; display: grid; gap: .3rem; font-weight: 600; }
+#run progress { width: 100%; height: .6rem; accent-color: var(--ink); }
+
+dialog { width: min(100%, 32rem); max-width: none; max-height: 92dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 1.1rem 1.1rem 0 0; background: var(--desk); color: var(--ink); }
+dialog::backdrop { background: rgb(6 28 22 / .6); }
+dialog > div { display: grid; gap: .8rem; padding: 1.1rem 1rem calc(1rem + env(safe-area-inset-bottom)); outline: 0; }
+dialog h2 { margin: 0; font-size: 1.3rem; }
+dialog h3 { margin: .5rem 0 0; font-size: 1.02rem; }
+dialog p { margin: 0; color: var(--soft); }
+dialog .pair { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .2rem .75rem; font-weight: 600; }
+dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
+#log { width: 100%; height: 9rem; font: .75rem/1.4 ui-monospace, monospace; }
+
+#toast { inset: 4.2rem 0 auto; width: fit-content; max-width: calc(100% - 1.5rem); margin: 0 auto; padding: .7rem 1rem; border: 0; border-radius: .8rem; background: var(--ink); color: #fff; box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .3); }
+#toast button { margin-left: .8rem; padding: 0; border: 0; background: none; color: var(--go); font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: rise .18s ease-out; }
+  @keyframes rise { from { transform: translateY(1.5rem); opacity: 0; } }
 }
 </style>
 </head>
 <body>
-<main>
-  <h1>S002 printer test</h1>
-  <p>The third experiment with the ORGSTA S002 mini sticker printer. The first one printed nothing. In the second the printer did not send a single message, so nothing that test tried counts. Two things differed from the first: the page listened another way, and the printer was charging. This page listens the first test's way again, and step 1 says whether the printer talks. Whatever happens, the log at the bottom has it: copy it and send it back.</p>
-  <ul class="checks" id="checks"></ul>
-  <p>Use Chrome on Android or on a computer. On an iPhone, Safari cannot use Bluetooth from a web page: install the free <strong>Bluefy</strong> browser and open this address in it. Chrome on Linux needs “Experimental Web Platform features” switched on at <code>chrome://flags</code> first.</p>
+<div class="app">
+  <header>
+    <button id="undo" disabled><svg viewBox="0 0 24 24"><path d="M8 7 4 11l4 4M4 11h10a5 5 0 0 1 0 10h-2"/></svg>Undo</button>
+    <button id="printer" data-state="off"><span>Printer</span></button>
+  </header>
 
-  <section>
-    <h2>Before you start</h2>
-    <ul>
-      <li>Unplug the charging cable. While it charges, the light blinks green whether the printer is on or off.</li>
-      <li>Switch the printer on (hold its button for 1.5 seconds), then double-press the button: it prints a QR code. That shows it is on and has paper.</li>
-      <li>Close the Snap &amp; Tag app completely (swipe it away), or switch Bluetooth off on the phone that has it. The printer accepts one connection at a time.</li>
-      <li>No pairing in the system's Bluetooth settings is needed.</li>
-    </ul>
+  <main id="mat">
+    <div id="paper">
+      <canvas id="label" aria-label="The label, exactly as it prints"></canvas>
+      <div id="lost" hidden></div>
+      <div id="down" class="guide" hidden></div>
+      <div id="level" class="guide" hidden></div>
+      <div id="pick" hidden><button id="grip" aria-label="Drag to resize"></button></div>
+    </div>
+    <p id="size"></p>
+  </main>
+
+  <section id="desk">
+    <div id="for-label" class="panel">
+      <div id="shelf">
+        <button data-do="new-label"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New</button>
+        <button data-do="copy-label"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copy</button>
+      </div>
+      <div class="row">
+        <div class="count" data-count="length"><button data-step="-1" aria-label="1 mm shorter">−</button><button data-step="1" aria-label="1 mm longer">+</button></div>
+        <fieldset class="seg" aria-label="Length in millimetres">
+          <label><input type="radio" name="length" value="20"><span>20</span></label>
+          <label><input type="radio" name="length" value="30"><span>30</span></label>
+          <label><input type="radio" name="length" value="40"><span>40</span></label>
+          <label><input type="radio" name="length" value="60"><span>60</span></label>
+          <label><input type="radio" name="length" value="80"><span>80</span></label>
+        </fieldset>
+      </div>
+      <div class="row">
+        <fieldset class="seg" aria-label="Direction of the label on the roll">
+          <label><input type="radio" name="wide" value="0"><span><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="1"/><path d="M10 9h4M10 13h4"/></svg>Across</span></label>
+          <label><input type="radio" name="wide" value="1"><span><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 12h10"/></svg>Along</span></label>
+        </fieldset>
+        <button class="btn end" data-do="remove-label">Delete label</button>
+      </div>
+    </div>
+
+    <div id="for-text" class="panel" hidden>
+      <textarea id="text" name="text" rows="1" aria-label="Text" autocapitalize="sentences"></textarea>
+      <label class="slide">Size<input type="range" name="size" min="18" max="480" step="6"><output data-of="size"></output></label>
+      <div class="row">
+        <fieldset class="seg" aria-label="Weight">
+          <label><input type="radio" name="weight" value="400"><span aria-label="Regular" style="font-weight:400">Aa</span></label>
+          <label><input type="radio" name="weight" value="700"><span aria-label="Bold" style="font-weight:700">Aa</span></label>
+          <label><input type="radio" name="weight" value="900"><span aria-label="Heavy" style="font-weight:900">Aa</span></label>
+        </fieldset>
+        <fieldset class="seg" aria-label="Alignment">
+          <label><input type="radio" name="align" value="left"><span aria-label="Left"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg></span></label>
+          <label><input type="radio" name="align" value="center"><span aria-label="Centre"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M5.5 17h13"/></svg></span></label>
+          <label><input type="radio" name="align" value="right"><span aria-label="Right"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 12h10M7 17h13"/></svg></span></label>
+        </fieldset>
+      </div>
+    </div>
+
+    <div id="for-picture" class="panel" hidden>
+      <fieldset class="seg" aria-label="How the picture becomes black and white">
+        <label><input type="radio" name="method" value="photo"><span>Photo</span></label>
+        <label><input type="radio" name="method" value="pattern"><span>Pattern</span></label>
+        <label><input type="radio" name="method" value="solid"><span>Solid</span></label>
+      </fieldset>
+      <label class="slide">Lighter<input type="range" name="light" min="-100" max="100" step="5"><output></output></label>
+      <label class="slide">Width<input type="range" name="w" min="48" max="1200" step="6"><output data-of="w"></output></label>
+    </div>
+
+    <div id="for-frame" class="panel" hidden>
+      <div class="row">
+        <fieldset class="seg" aria-label="Thickness">
+          <label><input type="radio" name="thick" value="3"><span>Thin</span></label>
+          <label><input type="radio" name="thick" value="6"><span>Medium</span></label>
+          <label><input type="radio" name="thick" value="14"><span>Thick</span></label>
+        </fieldset>
+        <fieldset class="seg" aria-label="Corners">
+          <label><input type="radio" name="round" value="0"><span>Square</span></label>
+          <label><input type="radio" name="round" value="36"><span>Round</span></label>
+        </fieldset>
+      </div>
+      <label class="slide">From edge<input type="range" name="inset" min="0" max="120" step="6"><output data-of="inset"></output></label>
+    </div>
+
+    <div id="for-line" class="panel" hidden>
+      <fieldset class="seg" aria-label="Thickness">
+        <label><input type="radio" name="thick" value="3"><span>Thin</span></label>
+        <label><input type="radio" name="thick" value="6"><span>Medium</span></label>
+        <label><input type="radio" name="thick" value="14"><span>Thick</span></label>
+      </fieldset>
+    </div>
+
+    <div id="for-item" class="row" hidden style="margin-top:.55rem">
+      <button class="btn" data-do="copy">Duplicate</button>
+      <button class="btn" data-do="remove">Delete</button>
+      <button class="btn end" data-do="done">Done</button>
+    </div>
   </section>
 
-  <section>
-    <h2><span class="step">1</span> Find the printer</h2>
-    <p><button id="find">Find printer</button> <label><input type="checkbox" id="everything"> Show every Bluetooth device nearby</label></p>
-    <label class="wide"><input type="checkbox" id="only01"> Listen on FF01 only, as the second test did. Leave it unticked until step 5.</label>
-    <p><strong class="good">Good:</strong> the browser's list shows <code>S002</code>. After you choose it, the page lists everything the printer offers and waits up to 8 seconds. The result here then says that the printer talks, and gives its status in words.</p>
-    <p><strong class="bad">If not:</strong> No <code>S002</code> in the list: tick the first box, look again, and see whether the printer shows under another name. Connected but silent: do what the result says, then press “Find printer” again. Found, but no FF00: copy the log, it lists what the printer offers instead.</p>
-    <p class="result" id="find-result" role="status"></p>
-  </section>
+  <nav id="tools">
+    <button class="add" data-do="text"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg>Text</button>
+    <button class="add" data-do="picture"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 4.5-4.5 4 4L15 13l5 5"/><circle cx="15.5" cy="9.5" r="1"/></svg>Picture</button>
+    <button class="add" data-do="frame"><svg viewBox="0 0 24 24"><rect x="4.5" y="6.5" width="15" height="11" rx="2.5"/></svg>Frame</button>
+    <button class="add" data-do="line"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Line</button>
+    <button id="times" aria-label="Copies and darkness"></button>
+    <button id="print">Print</button>
+  </nav>
+  <div id="run" hidden>
+    <div><span id="run-words" role="status"></span><progress id="bar" max="1"></progress></div>
+    <button class="btn" id="stop">Cancel</button>
+  </div>
+</div>
 
-  <section>
-    <h2><span class="step">2</span> Check that the printer hears this page</h2>
-    <p><button id="ask">Ask the connect questions</button> <span class="over via"></span></p>
-    <p>The page asks what the vendor app asks right after connecting: the firmware version and the serial number, and over Low Energy the flow-control token first. Over Low Energy it tries both ways of writing, about three seconds each, and stops at the first one the printer answers.</p>
-    <p><strong class="good">Good:</strong> the result here names the firmware version or the serial number, and the way of writing that worked. The status the printer sends by itself every five seconds does not count as an answer.</p>
-    <p><strong class="bad">If not:</strong> No answer in either way: still try step 3 once with each write method below, because paper that moves is proof too. If no paper moves either, go on below step 4.</p>
-    <p class="result" id="ask-result" role="status"></p>
-    <label class="wide">Low Energy write method, in 20-byte pieces
-      <select id="how">
-        <option value="quiet">without confirmations (the vendor's way)</option>
-        <option value="confirmed">each piece confirmed by the printer</option>
-      </select>
-    </label>
-    <p class="over">Step 2 sets it by itself. Change it only to try step 3 the other way.</p>
-  </section>
+<dialog id="options"><div tabindex="-1" autofocus>
+  <h2>Print options</h2>
+  <div class="pair">Copies
+    <div class="count" data-count="copies"><button data-step="-1" aria-label="Fewer">−</button><output></output><button data-step="1" aria-label="More">+</button></div>
+    <p>Copies come out as one strip, 3 mm apart.</p>
+  </div>
+  <div class="pair">Darkness
+    <fieldset class="seg" aria-label="Darkness">
+      <label><input type="radio" name="darkness" value="7"><span>Light</span></label>
+      <label><input type="radio" name="darkness" value="12"><span>Medium</span></label>
+      <label><input type="radio" name="darkness" value="15"><span>Dark</span></label>
+    </fieldset>
+  </div>
+  <button class="btn go" data-close>Done</button>
+</div></dialog>
 
-  <section>
-    <h2><span class="step">3</span> Feed paper only</h2>
-    <p><button id="feed">Feed paper</button> <span class="over via"></span></p>
-    <p>One message of 12 bytes and nothing else, so its result cannot be blurred by the picture data.</p>
-    <p><strong class="good">Good:</strong> about 17 mm of blank paper comes out. Then the printer carries out commands from this page: go on with step 4.</p>
-    <p><strong class="bad">If not:</strong> Nothing moves: choose the other write method in step 2 and press again. Still nothing: go on below step 4.</p>
-    <p class="result" id="feed-result" role="status"></p>
-  </section>
+<dialog id="settings"><div tabindex="-1" autofocus>
+  <h2>Printer</h2>
+  <p id="printer-words" role="status"></p>
+  <div class="row"><button class="btn" id="connect"></button><button class="btn" id="feed">Feed paper</button></div>
 
-  <section>
-    <h2><span class="step">4</span> Print the test bar</h2>
-    <p><button id="print">Print test bar</button> <span class="over via"></span></p>
-    <p><strong class="good">Good:</strong> one black line straight across the paper, 48 mm wide and about a third of a millimetre thin, followed by about 17 mm of blank paper. Then the S002 is understood and the label app can be built on it.</p>
-    <p><strong class="bad">If not:</strong> Paper comes out blank although step 3 worked: the picture data did not arrive whole; copy the log. The printer switches itself off: the data came too fast for it; switch it back on, nothing is broken, and send the log. The line is there but shifted sideways or shorter than 48 mm: measure by how much; that is a setting still to be tuned.</p>
-    <p class="result" id="print-result" role="status"></p>
-  </section>
+  <h3>Fit the print to this printer</h3>
+  <p>Print the strip once. It shows the two numbers to set here.</p>
+  <button class="btn" id="strip">Print calibration strip</button>
+  <div class="pair">Move the print sideways
+    <div class="count" data-count="shift"><button data-step="-1" aria-label="To the left">−</button><output></output><button data-step="1" aria-label="To the right">+</button></div>
+    <p>Fold the strip in half lengthwise. The number at the fold goes here.</p>
+  </div>
+  <div class="pair">Paper after a label
+    <div class="count" data-count="feed"><button data-step="-1" aria-label="Less">−</button><output></output><button data-step="1" aria-label="More">+</button></div>
+    <p>The number on the line that sits at the tear-off edge goes here.</p>
+  </div>
 
-  <section>
-    <h2><span class="step">5</span> Two last checks: why the second test was silent</h2>
-    <p>Do them whatever steps 2 to 4 gave, as long as step 1 said that the printer talks.</p>
-    <ol>
-      <li>Plug the charging cable in, wait 15 seconds, unplug it and wait 10 seconds more. The log shows whether the status messages go on while the printer charges.</li>
-      <li>Tick “Listen on FF01 only” in step 1 and press “Find printer” once more. The result says whether the printer talks that way too.</li>
-    </ol>
-    <p>Then copy the log.</p>
-  </section>
+  <h3>Sending</h3>
+  <fieldset class="seg" aria-label="How fast the label is sent">
+    <label><input type="radio" name="gap" value="10"><span>Careful</span></label>
+    <label><input type="radio" name="gap" value="5"><span>Faster</span></label>
+    <label><input type="radio" name="gap" value="0"><span>Fastest</span></label>
+  </fieldset>
+  <p>Careful is how the first test printed. Go back to it if the printer stops in the middle of a label or switches itself off.</p>
 
-  <section>
-    <h2>If the printer does not print from this page</h2>
-    <p>Two recordings settle what this page cannot find out. Send both along with the log.</p>
-    <p><strong>A. Everything the printer offers, about 5 minutes.</strong> A web page sees only the Bluetooth services it asks for by name; the free app nRF Connect sees them all.</p>
-    <ol>
-      <li>Install “nRF Connect for Mobile” by Nordic Semiconductor from the Play Store.</li>
-      <li>Press “Disconnect” on this page and close Snap &amp; Tag. Leave the printer on.</li>
-      <li>In nRF Connect tap “Scan”, find <code>S002</code> and tap “Connect” next to it.</li>
-      <li>A list of services appears. Tap each line once, so that it unfolds and shows its characteristics.</li>
-      <li>Next to FF01 and FF03 tap the icon with three arrows pointing down. If the printer talks, a value appears under FF01 within five seconds.</li>
-      <li>Take screenshots of the whole list, scrolling down, and send them.</li>
-      <li>Tap “Disconnect” at the top right, or the printer stays taken.</li>
-    </ol>
-    <p><strong>B. What the Snap &amp; Tag app sends while it prints, about 15 minutes.</strong> On Android the app uses a serial connection for the S002, not Low Energy. So this recording proves or corrects the bytes this page sends and shows what the printer answers; it does not show how a job travels over Low Energy.</p>
-    <ol>
-      <li>On the Android phone open Settings, About phone, and tap “Build number” seven times. This unlocks the developer options.</li>
-      <li>In Settings, System, Developer options, set “Enable Bluetooth HCI snoop log” to “Enabled”. Switch Bluetooth off and on again; the recording starts only then.</li>
-      <li>Open Snap &amp; Tag, connect the printer and print one small label.</li>
-      <li>In the developer options tap “Bug report”, choose “Full report” and wait a few minutes for the notification that it is ready.</li>
-      <li>Tap that notification and share the zip file: with the Tailscale app to the computer that serves this page, or by mail or a cloud folder.</li>
-      <li>Set the snoop log back to “Disabled”.</li>
-    </ol>
-  </section>
+  <h3>When something goes wrong</h3>
+  <div class="row"><button class="btn" id="copy">Copy log</button><a class="btn" href="test/">Printer test page</a></div>
+  <textarea id="log" readonly hidden aria-label="Log"></textarea>
+  <button class="btn go" data-close>Done</button>
+</div></dialog>
 
-  <section>
-    <h2>Plan B: Bluetooth serial, from a computer only</h2>
-    <p>The vendor's Android app opens its serial connection to the S002 directly, without pairing. A web page is not allowed to do that: the browser offers a serial port only for a device the system has paired, and Android's settings do not pair the S002. So on the phone this plan has no port. Try it only on a computer whose Bluetooth settings do pair the S002.</p>
-    <ol>
-      <li>Pair the S002 in the computer's Bluetooth settings.</li>
-      <li><button id="serial">Open serial port</button> and choose the S002 in the browser's list. An empty list means the system has no paired serial device to offer.</li>
-      <li>Do steps 2, 3 and 4 above again. They now go over the serial port, and the same results count as good.</li>
-    </ol>
-    <p>This needs Chrome on a computer, version 117 or newer; the check at the top of this page tells you.</p>
-    <p class="result" id="serial-result" role="status"></p>
-  </section>
-
-  <section>
-    <h2>Log</h2>
-    <p><button id="copy">Copy log</button> <button id="clear" class="quiet">Clear</button> <button id="disconnect" class="quiet">Disconnect</button> <span class="over" id="copy-result" role="status"></span></p>
-    <textarea id="log" readonly spellcheck="false" aria-label="Log"></textarea>
-    <p>TX is what this page sent, RX is what the printer sent, both as hexadecimal bytes, with the meaning in words where it is known. Disconnect frees the printer for the Snap &amp; Tag app again.</p>
-  </section>
-</main>
+<div id="toast" popover="manual" role="status"><span></span><button hidden>Undo</button></div>
+<input type="file" id="file" accept="image/*" hidden>
 
 <script type="module">
-import { describe, describeFlowControl, hex, isHeartbeat, messagesForConnection, splitMessages } from './s002.js';
+import { turned } from './mono.js';
+import { printerLink } from './printer.js';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js';
+import { DOTS, packRows } from './s002.js';
 
-const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
-// A web page sees only the services it names. The vendor's code knows FF00, FFF0 and FFFF; the two ranges are where
-// the Bluetooth chips of such printers put their own services.
-const ASKED_SERVICES = [
-  ...range(0xae00, 0xafff), ...range(0xfe00, 0xffff), 0xabf0, 0x18f0, 0x180a, 0x180f,
-  'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-];
-const ABILITIES = [
-  'broadcast', 'read', 'writeWithoutResponse', 'write', 'notify', 'indicate', 'authenticatedSignedWrites', 'reliableWrite', 'writableAuxiliaries',
-];
-// The vendor's code first asks the phone for larger packets, which a web page cannot. 20 bytes fit the smallest
-// packet; a longer confirmed write would go out as a long write, which simple Bluetooth chips may not pass on.
-const PIECE = 20;
-const WAYS = {
-  quiet: { put: 'writeValueWithoutResponse', gap: 10, words: 'without confirmations' },
-  confirmed: { put: 'writeValueWithResponse', gap: 0, words: 'with each piece confirmed' },
-};
-const TALK_WAIT = 8000;
+const EDGE = 2 * MM;
+const BETWEEN_COPIES = 3 * MM;
+const STRIP_FEED = 2 * MM;
+const LEAST = { text: 18, picture: 24, line: 24 };
 
 const $ = (id) => document.getElementById(id);
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const short = (uuid) => (/^0000....-0000-1000-8000-00805f9b34fb$/.test(uuid) ? uuid.slice(4, 8).toUpperCase() : uuid);
-const bytesOf = (view) => new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
-const text = (bytes) => Array.from(bytes, (byte) => (byte >= 32 && byte < 127 ? String.fromCharCode(byte) : '.')).join('');
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clamp = (value, least, most) => Math.min(most, Math.max(least, value));
+const mm = (dots) => `${Math.round((dots / MM) * 10) / 10} mm`;
+const sourceOf = (key) => localStorage.getItem(`s002.picture.${key}`);
 
-let link = null;
-let messages = null;
-let unfinished = new Uint8Array(0);
-let answered = null;
-let allowance = null;
-let lastStatus = null;
-
-function log(line) {
-  const now = new Date();
-  $('log').value += `${now.toLocaleTimeString('en-GB')}.${String(now.getMilliseconds()).padStart(3, '0')}  ${line}\n`;
-  $('log').scrollTop = $('log').scrollHeight;
-}
-
-function show(step, kind, line) {
-  $(`${step}-result`).className = `result ${kind}`;
-  $(`${step}-result`).textContent = line;
-  if (line) log(`=> ${line}`);
-}
-
-function refresh() {
-  $('find').disabled = !('bluetooth' in navigator);
-  $('serial').disabled = !('serial' in navigator);
-  for (const id of ['ask', 'feed', 'print', 'disconnect']) $(id).disabled = !link;
-  $('how').disabled = !link?.lowEnergy;
-  for (const note of document.querySelectorAll('.via')) {
-    note.textContent = link ? `goes over ${link.over}` : 'connect first: step 1 or plan B';
-  }
-}
-
-/** The printer talks while the page is still listing its services, so what was heard is forgotten only when a connection ends. */
-function setLink(next) {
-  link = next;
-  messages = next && messagesForConnection();
-  if (!next) {
-    unfinished = new Uint8Array(0);
-    allowance = null;
-    lastStatus = null;
-  }
-  refresh();
-}
-
-async function disconnect() {
-  const old = link;
-  setLink(null);
-  await old?.close();
-}
-
-function received(from, bytes) {
-  if (from === 'FF03') {
-    log(`RX FF03: ${hex(bytes)} = ${describeFlowControl(bytes)}`);
-    if (bytes[0] === 1) allowance = (allowance ?? 0) + bytes[1];
-    return;
-  }
-  log(`RX ${from}: ${hex(bytes)}`);
-  if (from !== 'FF01' && from !== 'serial') return;
-  const [found, rest] = splitMessages(Uint8Array.from([...unfinished, ...bytes]));
-  unfinished = rest.length > 4096 ? new Uint8Array(0) : rest;
-  for (const message of found) {
-    const words = describe(message);
-    log(`   = ${words}`);
-    if (isHeartbeat(message)) lastStatus = { words, at: performance.now() };
-    else answered?.(message);
-  }
-}
-
-/** Uses up one of the packets FF03 allows. A write without confirmation waits for one first, at most a second. */
-async function useAllowance(wait) {
-  for (let waited = 0; wait && allowance <= 0 && waited < 1000; waited += 10) await pause(10);
-  if (wait && allowance <= 0) log('   FF03 allowed no packet for a second, writing anyway');
-  if (allowance > 0) allowance--;
-}
-
-async function send(parts) {
-  for (const [name, bytes] of parts) log(`TX ${name}: ${hex(bytes)}`);
-  const started = performance.now();
-  const how = await link.send(Uint8Array.from(parts.flatMap(([, bytes]) => [...bytes])));
-  log(`   written ${how}, done after ${Math.round(performance.now() - started)} ms`);
-}
-
-async function findPrinter() {
-  await disconnect();
-  const everything = $('everything').checked;
-  log(everything ? 'Looking for every Bluetooth device nearby' : 'Looking for a device whose name starts with S002');
-  const device = await navigator.bluetooth.requestDevice({
-    ...(everything ? { acceptAllDevices: true } : { filters: [{ namePrefix: 'S002' }] }),
-    optionalServices: ASKED_SERVICES,
-  });
-  log(`Chosen: "${device.name ?? 'no name'}"`);
-  // Assigned, not added: choosing the same printer again must not stack a second listener.
-  device.ongattserverdisconnected = () => {
-    log('Bluetooth connection closed');
-    if (link?.device === device) setLink(null);
-  };
-  const server = await device.gatt.connect();
-  const only01 = $('only01').checked;
-  log(`Connected. A web page only sees services it asks for by name; this page asks for ${ASKED_SERVICES.length}. `
-    + (only01 ? 'It listens on FF01 only, after the list, as the second test did.' : 'It listens at once on everything that can notify, as the first test did.'));
-  const listen = (name, characteristic) => {
-    characteristic.oncharacteristicvaluechanged = (event) => received(name, bytesOf(event.target.value));
-    return characteristic.startNotifications().then(
-      () => log(`    listening on ${name}`),
-      (error) => log(`    cannot listen on ${name}: ${error.message}`),
-    );
-  };
-
-  let printer = null;
-  const seen = [];
-  const services = await server.getPrimaryServices().catch((error) => {
-    log(`  ${error.message}`);
-    return [];
-  });
-  for (const service of services) {
-    log(`service ${short(service.uuid)}`);
-    const characteristics = await service.getCharacteristics().catch((error) => {
-      log(`  the browser shows no characteristics: ${error.message}`);
-      return [];
-    });
-    const held = {};
-    for (const characteristic of characteristics) {
-      const name = short(characteristic.uuid);
-      held[name] = characteristic;
-      seen.push([name, characteristic]);
-      log(`  characteristic ${name}: ${ABILITIES.filter((ability) => characteristic.properties[ability]).join(', ')}`);
-      if (characteristic.properties.read) {
-        await characteristic.readValue().then(
-          (value) => log(`    value: ${hex(bytesOf(value))} "${text(bytesOf(value))}"`),
-          (error) => log(`    cannot read: ${error.message}`),
-        );
-      }
-      if (!only01 && (characteristic.properties.notify || characteristic.properties.indicate)) await listen(name, characteristic);
-    }
-    if (short(service.uuid) === 'FF00' && held.FF01 && held.FF02) {
-      if (printer) log('  FF00 is offered more than once; this page writes to the first one');
-      printer ??= held;
-    }
-  }
-
-  if (!printer) {
-    device.gatt.disconnect();
-    show('find', 'bad', services.length
-      ? 'This device does not offer FF00 with FF01 and FF02. The log lists what it offers. Copy the log.'
-      : 'This device offers none of the services this page asks for. Copy the log.');
-    return;
-  }
-  const commands = printer.FF02;
-  if (only01) await listen('FF01', printer.FF01);
-  setLink({
-    over: 'Bluetooth Low Energy, FF02',
-    lowEnergy: true,
-    device,
-    async send(bytes) {
-      const way = WAYS[$('how').value];
-      let writes = 0;
-      for (let at = 0; at < bytes.length; at += PIECE, writes++) {
-        if (allowance !== null) await useAllowance(way.gap > 0);
-        await (commands[way.put] ?? commands.writeValue).call(commands, bytes.slice(at, at + PIECE));
-        await pause(way.gap);
-      }
-      return `in ${writes} write${writes === 1 ? '' : 's'} of at most ${PIECE} bytes, ${way.words}`;
-    },
-    close: () => device.gatt.disconnect(),
-  });
-
-  show('find', '', `Connected and listening. Waiting up to ${TALK_WAIT / 1000} seconds for the printer's status …`);
-  for (let waited = 0; link && !lastStatus && waited < TALK_WAIT; waited += 100) await pause(100);
-  log('Descriptors, read back from the printer. 2902 holds 01 00 where the printer has agreed to notify:');
-  for (const [name, characteristic] of seen) {
-    for (const descriptor of await characteristic.getDescriptors().catch(() => [])) {
-      await descriptor.readValue().then(
-        (value) => log(`  ${name} descriptor ${short(descriptor.uuid)}: ${hex(bytesOf(value))}`),
-        (error) => log(`  ${name} descriptor ${short(descriptor.uuid)}: cannot read: ${error.message}`),
-      );
-    }
-  }
-  if (!link) throw new Error('the connection closed while the page was waiting for the printer');
-
-  const chip = allowance === null ? '' : ' Only its Bluetooth chip spoke, on FF03.';
-  if (lastStatus && only01) show('find', 'good', `"${device.name}" talks while this page listens on FF01 only: ${lastStatus.words}. So the way of listening did not cause the second test's silence.`);
-  else if (lastStatus) show('find', 'good', `"${device.name}" is connected and talks: ${lastStatus.words}. Go on with step 2.`);
-  else if (only01) show('find', 'bad', `Connected, but the printer sent no status within ${TALK_WAIT / 1000} seconds.${chip} If it talked a moment ago with the box unticked, listening on FF01 only is what silences it. Copy the log.`);
-  else show('find', 'bad', `Connected, but the printer sent no status within ${TALK_WAIT / 1000} seconds.${chip} This page listens as in the first test, when the printer talked, so the cause is the printer's state. Check “Before you start” again, switch the printer off and on, then press “Find printer” again.`);
-}
-
-async function openSerial() {
-  await disconnect();
-  const port = await navigator.serial.requestPort().catch((error) => {
-    if (error.name !== 'NotFoundError') throw error;
-    throw new Error('No port was chosen. If the browser\'s list was empty, the system has no paired Bluetooth serial device to offer, and a web page cannot open a serial connection to an unpaired printer.');
-  });
-  // Web Serial demands a speed; a Bluetooth serial link ignores it.
-  await port.open({ baudRate: 115200 });
-  log(`Serial port open: ${JSON.stringify(port.getInfo())}`);
-  const writer = port.writable.getWriter();
-  const reader = port.readable.getReader();
-  const mine = {
-    over: 'Bluetooth serial',
-    async send(bytes) {
-      await writer.write(bytes);
-      return 'to the serial port in one piece';
-    },
-    async close() {
-      await reader.cancel();
-      await reading;
-      writer.releaseLock();
-      await port.close();
-    },
-  };
-  const reading = (async () => {
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        received('serial', value);
-      }
-    } catch (error) {
-      log(`Serial port stopped: ${error.message}`);
-    } finally {
-      reader.releaseLock();
-      if (link === mine) setLink(null);
-    }
-  })();
-  setLink(mine);
-  show('serial', 'good', 'Serial port open. Go on with step 2.');
-}
-
-/** Asks the vendor app's connect questions once and returns the printer's answers in words. */
-async function answersToQuestions() {
-  const answers = [];
-  answered = (message) => answers.push(describe(message));
+function saved(key, fallback) {
   try {
-    for (const question of messages.connectQuestions(link.lowEnergy)) {
-      await send([question]);
-      await pause(100);
-    }
-    await pause(2000);
-  } finally {
-    answered = null;
-  }
-  return answers;
-}
-
-async function askQuestions() {
-  const heard = (answers, written) => show('ask', 'good',
-    `The printer hears this page. It answered: ${answers.join('; ')}. The questions were written ${written}. Steps 3 and 4 write the same way: go on with step 3.`);
-  if (!link.lowEnergy) {
-    const answers = await answersToQuestions();
-    if (answers.length) heard(answers, 'to the serial port');
-    else show('ask', 'bad', 'No answer over Bluetooth serial within two seconds. Still try step 3, then copy the log.');
-    return;
-  }
-  for (const [index, how] of Object.keys(WAYS).entries()) {
-    $('how').value = how;
-    show('ask', '', `Way ${index + 1} of 2: writing ${WAYS[how].words} …`);
-    const answers = await answersToQuestions();
-    if (answers.length) return heard(answers, WAYS[how].words);
-  }
-  const talks = lastStatus
-    ? `Its last status message came ${Math.round((performance.now() - lastStatus.at) / 1000)} s ago.`
-    : 'It has sent no status on this connection either.';
-  show('ask', 'bad', `The printer answered none of the questions over Low Energy, in either way of writing. ${talks} Still try step 3 once with each write method. If no paper moves, go on below step 4.`);
-}
-
-async function feedPaper() {
-  await send(messages.feed());
-  show('feed', '', 'Sent. About 17 mm of blank paper must have come out by now. If nothing moved, the printer did not carry out the command.');
-}
-
-async function printBar() {
-  await send(messages.testBar());
-  show('print', '', 'Sent. Look at the paper and compare it with “Good” above.');
-}
-
-const steps = [['find', findPrinter], ['serial', openSerial], ['ask', askQuestions], ['feed', feedPaper], ['print', printBar]];
-for (const [step, action] of steps) {
-  $(step).addEventListener('click', async () => {
-    for (const [id] of steps) $(id).disabled = true;
-    show(step, '', '');
-    try {
-      await action();
-    } catch (error) {
-      const closed = !link && !['find', 'serial'].includes(step);
-      show(step, 'bad', closed
-        ? `The connection closed during this step (${error.message}). If the printer switched itself off, switch it back on, then connect again.`
-        : `${error.name}: ${error.message}`);
-    }
-    refresh();
-  });
-}
-$('how').addEventListener('change', () => log(`Write method chosen by hand: ${WAYS[$('how').value].words}`));
-$('disconnect').addEventListener('click', disconnect);
-$('clear').addEventListener('click', () => { $('log').value = ''; });
-$('copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('log').value);
-    $('copy-result').textContent = 'Copied.';
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
-    $('log').select();
-    $('copy-result').textContent = 'Could not copy by itself. The log is selected: copy it by hand.';
+    return fallback;
   }
+}
+
+function keep(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    toast('This device has no room left for the page. Delete a label that holds a picture.');
+    return false;
+  }
+}
+
+function toast(words, undo) {
+  const box = $('toast');
+  const hide = () => box.matches(':popover-open') && box.hidePopover();
+  box.firstElementChild.textContent = words;
+  box.lastElementChild.hidden = !undo;
+  box.lastElementChild.onclick = () => {
+    hide();
+    undo();
+  };
+  hide();
+  box.showPopover();
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(hide, undo ? 7000 : 4000);
+}
+
+const settings = { darkness: 12, shift: 0, feed: 200, gap: 10, ...saved('s002.settings', {}) };
+const labels = saved('s002.labels', []);
+if (!labels.length) {
+  labels.push({ id: uid(), length: 20, wide: 0, items: [
+    { id: uid(), type: 'frame', inset: 12, thick: 6, round: 36 },
+    { id: uid(), type: 'text', text: 'Hello', x: DOTS / 2, y: 58, size: 108, weight: 700, align: 'center' },
+  ] });
+}
+let label = labels.find((one) => one.id === localStorage.getItem('s002.open')) ?? labels[0];
+let copies = 1;
+let pickedId = null;
+let shown = null;
+let scale = 1;
+let last = JSON.stringify(label);
+const past = [];
+
+const pictures = new Set(labels.flatMap((one) => one.items.map((item) => item.picture)));
+for (const key of Object.keys(localStorage)) {
+  if (key.startsWith('s002.picture.') && !pictures.has(key.slice(13))) localStorage.removeItem(key);
+}
+
+const picked = () => label.items.find((item) => item.id === pickedId) ?? null;
+
+function repaint() {
+  if (repaint.queued) return;
+  repaint.queued = true;
+  requestAnimationFrame(() => {
+    repaint.queued = false;
+    paint();
+  });
+}
+
+function paint() {
+  shown = draw(label, sourceOf, repaint);
+  show($('label'), shown);
+  place();
+}
+
+/** Scales the label to the room on the mat, and the mat's grid with it: fine squares of 5 mm, strong ones of 10. */
+function fit() {
+  const [width, height] = sizeOf(label);
+  const mat = $('mat');
+  scale = clamp(Math.min((mat.clientWidth - 48) / width, (mat.clientHeight - 76) / height), 0.05, 1);
+  Object.assign($('label').style, { width: `${width * scale}px`, height: `${height * scale}px` });
+  $('paper').className = label.wide ? 'wide' : 'tall';
+  $('size').textContent = label.wide ? `${label.length} × 48 mm` : `48 × ${label.length} mm`;
+  mat.style.setProperty('--mm', `${MM * scale}px`);
+  mat.style.setProperty('--x', `${$('paper').offsetLeft}px`);
+  mat.style.setProperty('--y', `${$('paper').offsetTop}px`);
+  place();
+}
+
+/** Puts the marks that do not print over the label: the picked item's box, and the strip the print head cannot reach. */
+function place() {
+  const item = picked();
+  const box = item && shown?.boxes.get(item.id);
+  $('pick').hidden = !box;
+  if (box) {
+    Object.assign($('pick').style, { left: `${box.x * scale}px`, top: `${box.y * scale}px`, width: `${box.w * scale}px`, height: `${box.h * scale}px` });
+    $('grip').hidden = item.type === 'frame';
+  }
+  const lost = `${Math.abs(settings.shift) * scale}px`;
+  const far = settings.shift > 0;
+  $('lost').hidden = !settings.shift;
+  $('lost').style.cssText = label.wide
+    ? `left:0;right:0;height:${lost};${far ? 'top' : 'bottom'}:0`
+    : `top:0;bottom:0;width:${lost};${far ? 'right' : 'left'}:0`;
+}
+
+function pick(id) {
+  const kept = label.items.filter((item) => item.type !== 'text' || item.text.trim() || item.id === id);
+  if (kept.length < label.items.length) {
+    label.items = kept;
+    repaint();
+  }
+  pickedId = id;
+  const item = picked();
+  for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== `for-${item?.type ?? 'label'}`;
+  $('for-item').hidden = !item;
+  fill();
+  place();
+}
+
+function fill() {
+  const item = picked() ?? label;
+  const panel = $(`for-${item.type ?? 'label'}`);
+  for (const control of panel.querySelectorAll('[name]')) {
+    if (control.type === 'radio') control.checked = control.value === String(item[control.name]);
+    else if (control !== document.activeElement) control.value = item[control.name];
+  }
+  for (const output of panel.querySelectorAll('[data-of]')) output.textContent = mm(item[output.dataset.of]);
+  for (const output of document.querySelectorAll('[data-count] output')) output.textContent = COUNTS[output.parentElement.dataset.count].show();
+  $('times').textContent = `${copies}×`;
+}
+
+/** Ends a change: it becomes a step to undo, is saved on the device, and shows in the row of labels. */
+function settle() {
+  const now = JSON.stringify(label);
+  if (now === last) return;
+  past.push(last);
+  if (past.length > 60) past.shift();
+  last = now;
+  $('undo').disabled = false;
+  keep('s002.labels', JSON.stringify(labels));
+  if (thumbs.has(label)) thumb(thumbs.get(label), label, sourceOf, shelf, 96);
+}
+
+function undo() {
+  if (!past.length) return;
+  last = past.pop();
+  Object.assign(label, JSON.parse(last));
+  $('undo').disabled = !past.length;
+  keep('s002.labels', JSON.stringify(labels));
+  pick(picked() ? pickedId : null);
+  fit();
+  paint();
+  thumb(thumbs.get(label), label, sourceOf, shelf, 96);
+}
+
+const thumbs = new Map();
+const makers = [...$('shelf').children];
+
+function shelf() {
+  thumbs.clear();
+  $('shelf').replaceChildren(...makers, ...labels.map((one) => {
+    const tile = document.createElement('button');
+    tile.setAttribute('aria-current', one === label);
+    tile.setAttribute('aria-label', one.items.find((item) => item.text)?.text ?? 'Label');
+    tile.onclick = () => open(one);
+    thumbs.set(one, tile.appendChild(document.createElement('canvas')));
+    thumb(thumbs.get(one), one, sourceOf, shelf, 96);
+    return tile;
+  }));
+}
+
+function open(next) {
+  settle();
+  label = next;
+  keep('s002.open', label.id);
+  keep('s002.labels', JSON.stringify(labels));
+  past.length = 0;
+  last = JSON.stringify(label);
+  $('undo').disabled = true;
+  pick(null);
+  fit();
+  paint();
+  shelf();
+}
+
+/**
+ * Changes the label's length or direction and takes the items along: what sat in the middle stays in the middle,
+ * what sat nearer the far edge keeps its distance to that edge, and a line from margin to margin still spans.
+ */
+function resize(change) {
+  paint();
+  const before = sizeOf(label);
+  change();
+  const after = sizeOf(label);
+  for (const item of label.items) {
+    const box = shown.boxes.get(item.id);
+    [['x', 'w'], ['y', 'h']].forEach(([place, span], axis) => {
+      if (!(place in item)) return;
+      const grown = after[axis] - before[axis];
+      const middle = box[place] + box[span] / 2;
+      const centred = Math.abs(middle - before[axis] / 2) < 2;
+      if (centred && item.type === 'line' && axis === 0) item.w = Math.max(LEAST.line, item.w + grown);
+      else item[place] += Math.round(clamp(middle + (centred ? grown / 2 : middle > before[axis] / 2 ? grown : 0), 0, after[axis]) - middle);
+    });
+  }
+  fit();
+  fill();
+  paint();
+  settle();
+}
+
+const halfMillimetre = (dots, by) => (by > 0 ? Math.floor(dots / 6) + 1 : Math.ceil(dots / 6) - 1) * 6;
+const COUNTS = {
+  length: { get: () => label.length, set: (value) => resize(() => { label.length = value; }), next: (value, by) => value + by, least: 10, most: 200 },
+  copies: { get: () => copies, set: (value) => { copies = value; }, next: (value, by) => value + by, least: 1, most: 20, show: () => copies },
+  shift: { get: () => settings.shift, set: (value) => { settings.shift = value; }, next: halfMillimetre, least: -5 * MM, most: 5 * MM, show: () => `${settings.shift > 0 ? '+' : settings.shift < 0 ? '−' : ''}${Math.abs(settings.shift) / MM} mm` },
+  feed: { get: () => settings.feed, set: (value) => { settings.feed = value; }, next: halfMillimetre, least: 2 * MM, most: 40 * MM, show: () => mm(settings.feed) },
+};
+
+/** Paints, and lengthens a label across the roll that a text has outgrown; one along the roll cannot grow that way. */
+function paintWithRoom(item) {
+  paint();
+  const box = shown.boxes.get(item.id);
+  const needs = Math.min(200, Math.ceil((box.y + box.h + EDGE) / MM));
+  if (item.type !== 'text' || label.wide || needs <= label.length) return;
+  label.length = needs;
+  fit();
+  paint();
+}
+
+function add(item) {
+  item.id = uid();
+  label.items.push(item);
+  pick(item.id);
+  paintWithRoom(item);
+  settle();
+}
+
+const DO = {
+  /** New text goes under what is there, where the label has or can make room for it, and into the middle otherwise. */
+  text() {
+    const size = 72;
+    const tall = Math.ceil(size * 1.15);
+    const under = Math.max(0, ...label.items.filter((item) => item.type === 'text' || item.type === 'picture').map((item) => shown.boxes.get(item.id).y + shown.boxes.get(item.id).h));
+    const [width, height] = sizeOf(label);
+    const fits = under && (!label.wide || under + tall <= height);
+    add({ type: 'text', text: 'Text', x: width / 2, y: Math.round(fits ? under : (height - tall) / 2), size, weight: 700, align: 'center' });
+    $('text').focus();
+    $('text').select();
+  },
+  picture: () => $('file').click(),
+  frame() {
+    add({ type: 'frame', inset: MM + 18 * label.items.filter((item) => item.type === 'frame').length, thick: 6, round: 36 });
+  },
+  line() {
+    const [width, height] = sizeOf(label);
+    add({ type: 'line', x: EDGE, y: height / 2 - 3, w: width - 2 * EDGE, thick: 6 });
+  },
+  copy() {
+    const copy = { ...picked() };
+    if ('y' in copy) copy.y += 3 * MM;
+    else copy.inset += 18;
+    add(copy);
+  },
+  remove() {
+    label.items = label.items.filter((item) => item.id !== pickedId);
+    pick(null);
+    paint();
+    settle();
+  },
+  done: () => pick(null),
+  'new-label'() {
+    labels.unshift({ id: uid(), length: label.length, wide: label.wide, items: [] });
+    open(labels[0]);
+  },
+  'copy-label'() {
+    settle();
+    labels.unshift({ ...JSON.parse(last), id: uid() });
+    for (const item of labels[0].items) item.id = uid();
+    open(labels[0]);
+    toast('This is a copy. Change it and print.');
+  },
+  'remove-label'() {
+    const gone = label;
+    const at = labels.indexOf(gone);
+    labels.splice(at, 1);
+    if (!labels.length) labels.push({ id: uid(), length: gone.length, wide: gone.wide, items: [] });
+    open(labels[Math.min(at, labels.length - 1)]);
+    toast('Label deleted.', () => {
+      labels.splice(at, 0, gone);
+      open(gone);
+    });
+  },
+};
+
+document.addEventListener('click', ({ target }) => {
+  DO[target.closest('[data-do]')?.dataset.do]?.();
+  const step = target.closest('[data-step]');
+  if (!step) return;
+  const count = COUNTS[step.closest('[data-count]').dataset.count];
+  count.set(clamp(count.next(count.get(), Number(step.dataset.step)), count.least, count.most));
+  keep('s002.settings', JSON.stringify(settings));
+  fill();
+  place();
 });
 
-function check(ok, line) {
-  const item = $('checks').appendChild(document.createElement('li'));
-  item.className = ok ? 'good' : 'bad';
-  item.textContent = line;
-  log(`${ok ? 'yes' : 'NO'}: ${line}`);
+$('desk').addEventListener('input', ({ target }) => {
+  const item = picked();
+  const value = target.name === 'text' || isNaN(target.value) ? target.value : Number(target.value);
+  if (!item) return resize(() => { label[target.name] = value; });
+  if (target.name === 'align') item.x = { left: EDGE, center: sizeOf(label)[0] / 2, right: sizeOf(label)[0] - EDGE }[value];
+  if (target.name === 'size' || target.name === 'w') {
+    paint();
+    const box = shown.boxes.get(item.id);
+    scaleItem({ item, was: { ...item }, box }, value / item[target.name], [box.x + box.w / 2, box.y + box.h / 2]);
+  } else item[target.name] = value;
+  fill();
+  paintWithRoom(item);
+});
+$('desk').addEventListener('change', settle);
+$('undo').onclick = undo;
+document.addEventListener('visibilitychange', settle);
+
+$('file').addEventListener('change', async () => {
+  const [file] = $('file').files;
+  $('file').value = '';
+  const image = file && await createImageBitmap(file).catch(() => null);
+  if (!image) return file && toast('The browser cannot read this file as a picture.');
+  const small = Math.min(1, 800 / Math.max(image.width, image.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(image.width * small), height: Math.round(image.height * small) });
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const key = uid();
+  if (!keep(`s002.picture.${key}`, canvas.toDataURL('image/jpeg', 0.9))) return;
+  const [width, height] = sizeOf(label);
+  const ratio = canvas.height / canvas.width;
+  const w = Math.round(Math.min(width - 2 * EDGE, (height - 2 * EDGE) / ratio));
+  add({ type: 'picture', picture: key, ratio, method: 'photo', light: 0, w, h: Math.round(w * ratio), x: Math.round((width - w) / 2), y: Math.round((height - w * ratio) / 2) });
+});
+
+const touches = new Map();
+let move = null;
+
+const dotAt = (event) => {
+  const box = $('label').getBoundingClientRect();
+  return [(event.clientX - box.left) / scale, (event.clientY - box.top) / scale];
+};
+
+/** Whether a finger is on an item: inside its box widened to a fingertip. A frame is touched on its line only. */
+function touched(item, [x, y]) {
+  const reach = 12 / scale;
+  const box = shown.boxes.get(item.id);
+  const within = (by) => x >= box.x - by && x <= box.x + box.w + by && y >= box.y - by && y <= box.y + box.h + by;
+  return within(reach) && !(box.hollow && within(-2 * reach - item.thick));
 }
-log(navigator.userAgent);
-check(isSecureContext, 'This page is open on a secure address');
-check('bluetooth' in navigator, 'This browser can use Bluetooth from a web page (steps 1 to 4)');
-check('serial' in navigator, 'This browser can use serial ports from a web page (plan B)');
-navigator.bluetooth?.getAvailability?.().then((on) => check(on, 'Bluetooth is switched on on this device'));
-refresh();
+
+/** The item a tap means: the smallest one the finger is on. */
+function itemAt(point) {
+  const area = (item) => shown.boxes.get(item.id).w * shown.boxes.get(item.id).h;
+  return label.items.filter((item) => touched(item, point)).reduce((best, item) => (best && area(best) < area(item) ? best : item), null);
+}
+
+const begin = (kind, item = null, under = item) => ({
+  kind, item, under, moved: false,
+  again: item?.id === pickedId,
+  was: { ...item },
+  box: { ...shown.boxes.get(item?.id) },
+  from: [...touches.values()],
+});
+
+/** Scales an item by a factor around a pinned point of the label, then slides it. */
+function scaleItem({ item, was, box }, by, [pinX, pinY], [slideX, slideY] = [0, 0]) {
+  if (item.type === 'frame') return;
+  const grows = item.type === 'text' ? 'size' : 'w';
+  item[grows] = clamp(Math.round(was[grows] * by), LEAST[item.type], 2400);
+  const factor = item[grows] / was[grows];
+  item.x = Math.round(pinX + (box.x - pinX) * factor + (was.x - box.x) * factor + slideX);
+  item.y = Math.round(item.type === 'line' ? was.y + slideY : pinY + (box.y - pinY) * factor + slideY);
+  if (item.type === 'picture') item.h = Math.round(item.w * item.ratio);
+}
+
+const GESTURES = {
+  miss() {},
+  /** Follows the finger, and catches on the label's middle and on its margins, across and down. */
+  drag({ item, was, box, from }, [at]) {
+    const size = sizeOf(label);
+    const by = [at[0] - from[0][0], at[1] - from[0][1]];
+    const caught = [null, null];
+    [[box.x, box.w], [box.y, box.h]].forEach(([start, span], axis) => {
+      const catches = [[size[axis] / 2 - start - span / 2, size[axis] / 2], [EDGE - start, EDGE], [size[axis] - EDGE - start - span, size[axis] - EDGE]];
+      const near = catches.find(([shift]) => Math.abs(shift - by[axis]) < 7 / scale);
+      if (near) [by[axis], caught[axis]] = near;
+    });
+    if ('x' in item) item.x = Math.round(was.x + by[0]);
+    else caught[0] = null;
+    if ('y' in item) item.y = Math.round(was.y + by[1]);
+    else caught[1] = null;
+    $('down').hidden = caught[0] === null;
+    $('down').style.left = `${caught[0] * scale}px`;
+    $('level').hidden = caught[1] === null;
+    $('level').style.top = `${caught[1] * scale}px`;
+  },
+  grip(gesture, [at]) {
+    const { item, box, from } = gesture;
+    const far = (point) => (item.type === 'line' ? point[0] - box.x : Math.hypot(point[0] - box.x, point[1] - box.y));
+    scaleItem(gesture, Math.max(0, far(at)) / far(from[0]), [box.x, box.y]);
+  },
+  pinch(gesture, [a, b]) {
+    const { box, from } = gesture;
+    const apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const slide = [(a[0] + b[0] - from[0][0] - from[1][0]) / 2, (a[1] + b[1] - from[0][1] - from[1][1]) / 2];
+    scaleItem(gesture, apart(a, b) / apart(...from), [box.x + box.w / 2, box.y + box.h / 2], slide);
+  },
+};
+
+/**
+ * One finger drags, two pinch. A drag moves the picked item even where others lie over it; a tap picks the smallest
+ * item under the finger, and a second tap on a text opens it for typing.
+ */
+$('paper').addEventListener('pointerdown', (event) => {
+  touches.set(event.pointerId, dotAt(event));
+  $('paper').setPointerCapture(event.pointerId);
+  if (touches.size === 2 && picked()) move = begin('pinch', picked());
+  if (touches.size !== 1) return;
+  const point = touches.get(event.pointerId);
+  const grip = event.target === $('grip');
+  const under = grip ? picked() : itemAt(point);
+  const item = picked() && (grip || touched(picked(), point)) ? picked() : under;
+  if (item?.type !== 'text' || item.id !== pickedId) document.activeElement.blur();
+  move = item ? begin(grip ? 'grip' : 'drag', item, under) : begin('miss');
+  if (item) pick(item.id);
+});
+
+$('paper').addEventListener('pointermove', (event) => {
+  if (!touches.has(event.pointerId) || !move) return;
+  touches.set(event.pointerId, dotAt(event));
+  const now = [...touches.values()];
+  if (!move.moved && move.kind !== 'pinch' && Math.hypot(now[0][0] - move.from[0][0], now[0][1] - move.from[0][1]) * scale < 6) return;
+  move.moved = true;
+  GESTURES[move.kind](move, now);
+  fill();
+  repaint();
+});
+
+function release(event) {
+  if (!touches.delete(event.pointerId) || !move) return;
+  if (touches.size) {
+    if (move.item) move = Object.assign(begin('drag', move.item), { moved: true });
+    return;
+  }
+  const { kind, item, under, again, moved } = move;
+  move = null;
+  $('down').hidden = $('level').hidden = true;
+  if (kind === 'miss') pick(null);
+  else if (!moved && under !== item) pick(under.id);
+  else if (!moved && again && kind === 'drag' && item.type === 'text') $('text').focus();
+  settle();
+}
+$('paper').addEventListener('pointerup', release);
+$('paper').addEventListener('pointercancel', release);
+$('mat').addEventListener('pointerdown', (event) => {
+  if (event.target === $('mat')) pick(null);
+});
+
+function tellPrinter() {
+  const { state, status } = printer;
+  const trouble = state === 'ready' && status?.stops.length ? status.stops.join(', ') : '';
+  $('printer').dataset.state = trouble ? 'trouble' : state;
+  $('printer').firstElementChild.textContent = { off: 'Printer', connecting: 'Connecting …', silent: 'S002 is silent', ready: trouble ? `S002: ${trouble}` : 'S002' }[state];
+  $('printer-words').textContent = {
+    off: 'Not connected. Print connects by itself.',
+    connecting: 'Connecting …',
+    silent: 'Connected, but the printer sends nothing. Switch it off and on again, then connect once more.',
+    ready: `Connected to the S002.${status?.battery == null ? '' : ` It reports ${status.battery} % battery.`}${trouble && ` It reports: ${trouble}.`}`,
+  }[state];
+  $('connect').textContent = state === 'off' ? 'Connect' : 'Disconnect';
+}
+const printer = printerLink(tellPrinter);
+let job = null;
+
+async function ready() {
+  if (!navigator.bluetooth) throw new Error('This browser cannot use Bluetooth. Open the page in Chrome on Android or on a computer.');
+  if (printer.state !== 'ready') await printer.connect();
+  if (printer.state !== 'ready') throw new Error('The printer is connected but sends nothing. Switch it off and on again, then print once more.');
+}
+
+/** Says what went wrong, unless the user only closed the browser's list of printers. */
+function failed(error) {
+  if (error.name === 'NotFoundError') return;
+  printer.note(`=> ${error.name}: ${error.message}`);
+  toast(error.name === 'NetworkError' ? 'The connection to the printer broke off. If the printer switched itself off, switch it on and print again.' : error.message);
+}
+
+function running(words, share) {
+  $('tools').hidden = Boolean(words);
+  $('run').hidden = !words;
+  $('run-words').textContent = words;
+  if (share === undefined) $('bar').removeAttribute('value');
+  else $('bar').value = share;
+}
+
+/** Prints dots that are as wide as the print head, connecting first when no printer is connected. */
+async function print(picture, { shift, feed, times }) {
+  if (job) return;
+  job = { stop: false };
+  $('stop').textContent = 'Cancel';
+  running('Connecting …');
+  try {
+    await ready();
+    const started = performance.now();
+    const whole = await printer.print(packRows(picture.dots, DOTS, shift), { darkness: settings.darkness, copies: times, between: BETWEEN_COPIES, feed, gap: settings.gap }, {
+      stop: () => job.stop,
+      progress: (share, reason) => running(job.stop ? 'Stopping …' : reason ? `The printer waits: ${reason}` : `Printing ${Math.round(share * 100)} %`, share),
+    });
+    toast(whole ? `Printed in ${Math.round((performance.now() - started) / 1000)} s.` : 'Cancelled.');
+  } catch (error) {
+    if (job.stop) toast('Cancelled.');
+    else failed(error);
+  } finally {
+    job = null;
+    running('');
+  }
+}
+
+$('print').onclick = () => {
+  paint();
+  print(label.wide ? { dots: turned(shown.dots, shown.width) } : shown, { shift: settings.shift, feed: settings.feed, times: copies });
+};
+/** Cancel ends a job after the message on its way; before the printer is ready, and on a second tap, it disconnects. */
+$('stop').onclick = () => {
+  if (!job) return;
+  if (job.stop || printer.state !== 'ready') printer.disconnect();
+  job.stop = true;
+  $('stop').textContent = 'Disconnect';
+};
+$('times').onclick = () => $('options').showModal();
+$('printer').onclick = () => $('settings').showModal();
+$('connect').onclick = () => (printer.state === 'off' ? ready().catch(failed) : printer.disconnect());
+$('feed').onclick = () => ready().then(() => printer.feed(settings.feed)).catch(failed);
+$('strip').onclick = () => {
+  $('settings').close();
+  print(calibrationStrip(STRIP_FEED), { shift: 0, feed: STRIP_FEED, times: 1 });
+};
+$('copy').onclick = async () => {
+  const log = [navigator.userAgent, `settings ${JSON.stringify(settings)}`, ...printer.log].join('\n');
+  try {
+    await navigator.clipboard.writeText(log);
+    toast('Log copied.');
+  } catch {
+    Object.assign($('log'), { hidden: false, value: log }).select();
+    toast('Could not copy by itself. The log is selected: copy it by hand.');
+  }
+};
+
+for (const sheet of document.querySelectorAll('dialog')) {
+  sheet.addEventListener('input', ({ target }) => {
+    settings[target.name] = Number(target.value);
+    keep('s002.settings', JSON.stringify(settings));
+  });
+  sheet.addEventListener('click', ({ target }) => {
+    if (target === sheet || target.closest('[data-close]')) sheet.close();
+  });
+  for (const radio of sheet.querySelectorAll('[type=radio]')) radio.checked = radio.value === String(settings[radio.name]);
+}
+
+new ResizeObserver(fit).observe($('mat'));
+tellPrinter();
+pick(null);
+fit();
+paint();
+shelf();
 </script>
 </body>
 </html>

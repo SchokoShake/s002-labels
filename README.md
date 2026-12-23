@@ -2,13 +2,23 @@
 
 An own label app for the ORGSTA S002 mini sticker printer, to replace the vendor's "Snap & Tag" app.
 
-So far it holds one page, the **printer test**. Its message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
+It holds two pages: the **label designer** at the main address and the **printer test** under `/test/`. The message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
 
-Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, and in the first test sent its status every five seconds in the known format. Nothing has printed yet: the first attempt over Low Energy moved no paper, and in the second the printer sent no message at all. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the page has Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, and how both attempts differed.
+Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, sends its status every five seconds in the known format, and in the third test printed the test bar and fed paper. That job was four rows long; a whole label from the designer has not been printed on the printer yet. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the pages have Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, what each test showed, and how the designer sends a label.
+
+## The label designer
+
+Open **https://pop-os.tail55a2be.ts.net:5002/** inside the tailnet, in Chrome on an Android phone or a laptop. On an iPhone use the free Bluefy browser; Safari cannot use Bluetooth from a web page.
+
+The label on the green mat is the print itself, dot for dot: 576 dots across the 48 mm the print head covers, 12 to the millimetre. Text, pictures, frames and lines come from the buttons at the bottom and are laid out on the label: drag to move (an item catches on the middle and on the margins), pinch or pull the round grip to resize, tap a picked text again to type. A picture becomes black and white in one of three ways: photo, pattern or solid. A label runs across the roll or along it and is 10 to 200 mm long.
+
+**Print** connects to the printer when none is connected and prints at once; the button beside it holds copies and darkness. Labels are saved on the device as they change. They wait in the row above the controls, where **Copy** starts a new label from the open one.
+
+**Printer** at the top holds what belongs to the printer: the calibration strip and the two numbers read off it (sideways position, paper after a label), how fast a job is sent, and **Copy log**, which copies what the page sent and received.
 
 ## The printer test
 
-Open **https://pop-os.tail55a2be.ts.net:5002/** inside the tailnet, in Chrome on a laptop or an Android phone. On an iPhone use the free Bluefy browser; Safari cannot use Bluetooth from a web page.
+Open **https://pop-os.tail55a2be.ts.net:5002/test/**, or follow the link in the designer's printer settings.
 
 The page walks through four steps and says for each what a good result looks like and what to try if it fails:
 
@@ -23,9 +33,9 @@ If nothing prints, the page asks for two recordings and gives the steps: screens
 
 The Bluetooth connection is made by the browser on the device that opens the page, not by the machine that serves it.
 
-## What the page sends
+## What the pages send
 
-Only what the vendor app sends around a print job, with fixed contents, built in `web/s002.js`: its three connect questions (flow-control token, firmware version, serial number), then speed, darkness, picture rows, feed. There is no field for free bytes, on purpose: the vendor library also knows firmware-update commands, and nothing in this project may send them.
+Only what the vendor app sends around a print job, built in `web/s002.js`: its three connect questions (flow-control token, firmware version, serial number), then speed, darkness, picture rows, feed. The test page's contents are fixed; the designer's picture rows are the label. There is no field for free bytes, on purpose: the vendor library also knows firmware-update commands, and nothing in this project may send them.
 
 ## Serving
 
@@ -52,8 +62,8 @@ sudo tailscale serve --bg --https=5002 http://127.0.0.1:5002
 
 ## Tests
 
-`node --test` checks that the bytes the page sends are the ones the vendor library builds, and that the status of the first real S002 is read as the library reads it.
+`node --test` checks that the bytes the pages send are the ones the vendor library builds, that the status of the first real S002 is read as the library reads it, how a picture becomes black and white, and how a job is paced against a simulated printer that grants and withdraws its allowance.
 
 ## Credits
 
-The message layout and the reply reading are adapted from [ThermaLabel](https://github.com/kumodot/ThermaLabel) (MIT, see `LICENSE-ThermaLabel.txt`).
+The message layout, the reply reading and the counting of FF03's allowance are adapted from [ThermaLabel](https://github.com/kumodot/ThermaLabel) (MIT, see `LICENSE-ThermaLabel.txt`).

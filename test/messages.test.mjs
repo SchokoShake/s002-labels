@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describe, describeFlowControl, hex, isHeartbeat, messagesForConnection } from '../web/s002.js';
+import { describe, describeFlowControl, hex, isHeartbeat, labelBytes, messagesForConnection, packRows, statusOf } from '../web/s002.js';
 
 const sent = (parts) => parts.map(([, bytes]) => hex(bytes));
 const bytes = (text) => Uint8Array.from(text.split(' '), (byte) => parseInt(byte, 16));
@@ -34,6 +34,29 @@ test('over Low Energy the token question comes first, and feeding alone is the j
   );
 });
 
+test('a label of five rows goes out as the vendor library builds a page: four rows, then the rest, then the feed', () => {
+  const picture = [
+    1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 0, 1, 0, 1, 0, 1, 0, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+  ];
+  const row = (first, second) => [first, second, ...Array(70).fill('00')].join(' ');
+  const rows = packRows(picture, 10, 2);
+  const messages = messagesForConnection();
+  const job = [...messages.label(rows, 15), ...messages.feed(150)];
+  assert.deepEqual(sent(job), [
+    '64 0a 01 01 00 55 00 00 00 00 9b',
+    '64 09 02 01 00 0f 00 00 00 00 9b',
+    `64 00 03 20 01 ${row('20', '10')} ${row('3f', 'f0')} ${row('00', '00')} ${row('15', '50')} 00 00 00 00 9b`,
+    `64 00 04 48 00 ${row('00', '10')} 00 00 00 00 9b`,
+    '64 02 05 02 00 96 00 00 00 00 00 9b',
+  ]);
+  assert.equal(labelBytes(rows), job.reduce((sum, [, message]) => sum + message.length, 0));
+  assert.equal(hex(packRows(picture, 10, -1).subarray(0, 2)), '00 80', 'what is moved off the print head is cut off');
+});
+
 test('the status heartbeat of the first real S002 is read byte by byte, and is no answer', () => {
   const heartbeat = bytes('64 ff 01 08 00 28 07 03 10 09 03 55 0b 2d 59 34 12 9b');
   assert.equal(isHeartbeat(heartbeat), true);
@@ -42,6 +65,8 @@ test('the status heartbeat of the first real S002 is read byte by byte, and is n
     'status heartbeat: switched on, Bluetooth connected, allowed to print, battery 11 %, '
       + 'battery voltage reading 1832 (4.18 V by the vendor\'s formula), darkness setting 9, auto-off setting 3, speed setting 85',
   );
+  assert.deepEqual(statusOf(heartbeat), { battery: 11, printing: false, stops: [] });
+  assert.deepEqual(statusOf(bytes('64 ff 01 08 00 28 07 0b 19 09 03 55 0b 00 00 00 00 9b')), { battery: 11, printing: true, stops: ['cover open', 'paper out'] });
 });
 
 test('answers and flow-control notes are put in words', () => {

@@ -48,6 +48,16 @@ In the second test the printer sent nothing for 30 seconds: no status on FF01, n
 
 The page therefore listens the first test's way again and says in step 1 whether the printer talks. Its box "Listen on FF01 only" repeats the second test's way on the same printer minutes later, which tells the two causes apart.
 
+## The third test from this page
+
+The third test printed: the bar came out, and the feed moved paper. The page listened on FF01 and FF03 from the start and wrote to FF02 without confirmations, in pieces of at most 20 bytes. The printer answered the firmware version (43.45) and serial number questions, sent its status every five seconds, showed "printing" in it during the job, and took speed 85 and darkness 12. Confirmed writes longer than a packet were accepted and silently ignored. On FF03 the chip sent `01 nn`, the packets it still takes, and `02 f0 00`, its packet size of 240.
+
+## How the designer sends a label
+
+A label is hundreds of rows where the test bar was four, and the published notes on the sibling printer say it switches off when data comes too fast. So `web/pacing.js` writes one 20-byte piece per packet the chip allows on FF03, pauses 10 ms after each piece as the test page did, and waits when the allowance is used up. After a second without allowance it writes anyway, unless the status names what stops a job (cover open, battery low, too hot, paper out): then it waits for the printer. A message is never cut off: cancelling ends after the message on its way and feeds.
+
+Not seen on the printer yet: a job longer than the bar, and whether `01 nn` adds to the allowance or replaces it. The page adds, as ThermaLabel's driver for the sibling printer does. The pause can be shortened in the designer's printer settings.
+
 ## Messages from the printer
 
 All carry a checksum in the four bytes before `9b`: `0x12345678` plus the sum of all bytes before it plus `0x9b`.
@@ -65,13 +75,11 @@ All carry a checksum in the four bytes before `9b`: `0x12345678` plus the sum of
 
 The layout is the same for every model. The first real S002 sent `28 07 03 10 09 03 55 0b` every five seconds: switched on, Bluetooth connected, allowed to print, not low on battery, darkness 9, auto-off 3, speed 85, battery 11 %, voltage reading 1832 (4.18 V by the formula, which would be a full cell; the two readings disagree and which one the S002 means is open).
 
-## What reading cannot settle
+## What reading could not settle
 
-Whether the S002 carries out print commands that arrive over Low Energy at all, and if so in which way they must be written. The iPhone app must use Low Energy, but its code was not read. The test page answers this on the printer: it asks the connect questions in each way of writing and reports which one the printer answers.
+Whether the S002 carries out print commands that arrive over Low Energy at all, and in which way they must be written. The iPhone app must use Low Energy, but its code was not read. The third test answered both on the printer.
 
-If the printer talks but stays deaf to the page, two recordings narrow it down; the page has the steps for both:
+Should the printer talk but stay deaf to a page again, two recordings narrow it down; the test page has the steps for both:
 
 - **nRF Connect** lists every Low Energy service of the printer. A web page sees only services it asks for by name, and FF10 shows it no characteristics. A service the page never saw would be the place to look next.
 - **Android's Bluetooth log of the vendor app printing one label** shows the serial conversation: it proves or corrects the bytes in this file and shows the printer's answers. It cannot show a Low Energy job, because the Android app sends none to the S002.
-
-If both confirm what is written here and Low Energy still takes no job, a web page on Android cannot print on the S002, and the app needs native code for the serial channel.
