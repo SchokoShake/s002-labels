@@ -103,7 +103,7 @@ textarea, input[type=text], input[type=search] {
   width: 100%; min-height: var(--tap); max-height: 7rem; padding: .65rem .75rem; resize: none; field-sizing: content;
   border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); font-size: 1.05rem; user-select: text; -webkit-user-select: text;
 }
-.row input { flex: 1; width: auto; min-width: 0; }
+#find { flex: 1; width: auto; min-width: 0; }
 #for-frame .seg span { padding: 0 .55rem; }
 #for-item { position: sticky; bottom: -.2rem; padding: .55rem 0 .4rem; background: var(--desk); }
 
@@ -371,7 +371,7 @@ import { DESIGNS, GROUPS } from './designs.js';
 import { FILE_ENDING, pack, unpack } from './file.js';
 import { turned } from './mono.js';
 import { printerLink } from './printer.js';
-import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=2';
 import { DOTS, packRows } from './s002.js';
 import { aligner } from './snap.js';
 
@@ -665,6 +665,7 @@ const DO = {
     const middle = [item.x + item.w / 2, item.y + item.h / 2];
     Object.assign(item, { w: item.h, h: item.w, ratio: 1 / item.ratio, turn: (item.turn + 1) % 4 });
     Object.assign(item, { x: Math.round(middle[0] - item.w / 2), y: Math.round(middle[1] - item.h / 2) });
+    fill();
     paint();
     settle();
   },
@@ -742,17 +743,25 @@ const SHELVES = { ...GROUPS, borders: 'Borders' };
 const LINE = '<button class="tile wide" data-do="line" aria-label="Line"><svg viewBox="0 0 96 20"><path d="M6 10h84" stroke="#000" stroke-width="4" stroke-linecap="butt"/></svg></button>';
 $('groups').innerHTML = Object.entries(SHELVES).map(([group, name]) => `<button data-group="${group}">${name}</button>`).join('');
 
-/** Shows one group of the library, or what the words in the search field find in all of it. */
+/**
+ * Shows one group of the library, or what the words in the search field find in all of it. A word finds what has a
+ * word beginning with it: in the name first, then in the words beside it, then in the name of its group.
+ */
 function library() {
   const sought = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
   const group = sought.length ? null : settings.group in SHELVES ? settings.group : Object.keys(SHELVES)[0];
-  const found = (one, more) => sought.every((word) => `${one.name} ${one.words} ${more}`.toLowerCase().includes(word));
-  const designs = [...DESIGNS.values()].filter((one) => (group ? one.group === group : found(one, GROUPS[one.group])));
-  const borders = [...BORDERS.values()].filter((one) => (group ? group === 'borders' : found(one, 'border frame')));
+  const begins = (text, word) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((part) => part.startsWith(word));
+  const placeOf = (word, texts) => (texts.findIndex((text) => begins(text, word)) + 1 || Infinity) - 1;
+  const rank = (...texts) => Math.max(0, ...sought.map((word) => placeOf(word, texts)));
+  const found = (all, shelf, more = '') => all
+    .map((one) => [group ? (shelf(one) === group ? 0 : Infinity) : rank(one.name, one.words, SHELVES[shelf(one)] + more), one])
+    .filter(([at]) => at < Infinity).sort((one, other) => one[0] - other[0]).map(([, one]) => tile(one)).join('');
+  const line = (group ? group === 'lines' : rank('line', 'plain straight rule divider') < Infinity) ? LINE : '';
+  const designs = line + found([...DESIGNS.values()], (one) => one.group);
+  const borders = found([...BORDERS.values()], () => 'borders', ' frames');
   for (const chip of $('groups').children) chip.setAttribute('aria-pressed', chip.dataset.group === group);
-  const line = (group ? group === 'lines' : sought.every((word) => 'plain straight line lines rule divider'.includes(word))) ? LINE : '';
-  $('found').innerHTML = (line || designs.length ? `<div class="tiles">${line}${designs.map(tile).join('')}</div>` : '')
-    + (borders.length ? `<div class="tiles borders">${borders.map(tile).join('')}</div>` : '') || '<p>Nothing found. Try another word.</p>';
+  $('groups').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('found').innerHTML = (designs && `<div class="tiles">${designs}</div>`) + (borders && `<div class="tiles borders">${borders}</div>`) || '<p>Nothing found. Try another word.</p>';
   $('found').scrollTop = 0;
 }
 
@@ -890,10 +899,10 @@ const GESTURES = {
   drag({ item, was, from, align }, [at]) {
     const by = [0, 0];
     const caught = [null, null];
-    align.forEach(({ lines, move }, axis) => {
-      const [shift, held] = move(at[axis] - from[0][axis]);
+    align.forEach((along, axis) => {
+      const [shift, held] = along.move(at[axis] - from[0][axis]);
       by[axis] = shift;
-      caught[axis] = lines.find(([lineShift]) => lineShift === held)?.[1] ?? null;
+      caught[axis] = along.lines.find(([lineShift]) => lineShift === held)?.[1] ?? null;
     });
     if ('x' in item) item.x = Math.round(was.x + by[0]);
     else caught[0] = null;
@@ -932,7 +941,13 @@ $('paper').addEventListener('pointerdown', (event) => {
   const item = picked() && (grip || touched(picked(), point)) ? picked() : under;
   if (item?.type !== 'text' || item.id !== pickedId) document.activeElement.blur();
   move = item ? begin(grip ? 'grip' : 'drag', item, under) : begin('miss');
-  if (item) pick(item.id);
+  if (!item || item.id === pickedId) return;
+  pick(item.id);
+  // The picked item's controls can be of another height, which moves the label under the finger: the gesture
+  // starts from where the finger lies on the label now, or the label's own move would count as the finger's.
+  fit();
+  touches.set(event.pointerId, dotAt(event));
+  move.from = [...touches.values()];
 });
 
 $('paper').addEventListener('pointermove', (event) => {

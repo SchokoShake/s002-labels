@@ -10,9 +10,15 @@ Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers serv
 
 Open **https://pop-os.tail55a2be.ts.net:5002/** inside the tailnet, in Chrome on an Android phone or a laptop. On an iPhone use the free Bluefy browser; Safari cannot use Bluetooth from a web page.
 
-The label on the green mat is the print itself, dot for dot: 576 dots across the 48 mm the print head covers, 12 to the millimetre. Text, pictures, frames and lines come from the buttons at the bottom and are laid out on the label: drag to move (an item catches on the middle and on the margins), pinch or pull the round grip to resize, tap a picked text again to type. A picture becomes black and white in one of three ways: photo, pattern or solid. A label runs across the roll or along it and is 10 to 200 mm long.
+The label on the green mat is the print itself, dot for dot: 576 dots across the 48 mm the print head covers, 12 to the millimetre. Text, pictures, designs and frames come from the buttons at the bottom and are laid out on the label: drag to move, pinch or pull the round grip to resize, tap a picked text again to type. A picture becomes black and white in one of three ways: photo, pattern or solid. A label runs across the roll or along it and is 10 to 200 mm long.
+
+A dragged item lines up with the label's middle and its margins. It is never pulled there: it follows the finger, rests on a line it reaches while the finger moves a little further, and then goes on from the line, so a place just beside a line can be reached too. A quick drag passes a line without stopping. **Auto-align** under the label switches this off and on.
+
+**Designs** opens the library: little designs in groups, lines, and borders, with a search over all of them. A tap puts a design on the label, where it is moved, resized and turned like any item. **Frame** adds a plain frame; its panel changes it to any of the borders, which fit every label size with their corners intact. The drawings are this project's own (`web/designs.js`, `web/borders.js`), made to print 8 mm small. `/test/library.html` shows them all as printed dots and names any drawing that loses ink where its shapes overlap.
 
 **Print** connects to the printer when none is connected and prints at once; the button beside it holds copies and darkness. Labels are saved on the device as they change. They wait in the row above the controls, where **Copy** starts a new label from the open one.
+
+**Save** keeps the open label under a name, and **Open** lists the saved labels and brings one back as a label to work on; saving under the same name again replaces what was saved. **Save as a file** also hands the label to the device as a `.s002.json` file with its pictures inside, to keep or send on, and **Open a file** takes such a file in on any device. **All as one file** holds every saved label.
 
 **Printer** at the top holds what belongs to the printer: the calibration strip and the two numbers read off it (sideways position, paper after a label), how fast a job is sent, and **Copy log**, which copies what the page sent and received.
 
@@ -62,8 +68,10 @@ sudo tailscale serve --bg --https=5002 http://127.0.0.1:5002
 
 ## Tests
 
-`node --test` checks that the bytes the pages send are the ones the vendor library builds, that the status of the first real S002 is read as the library reads it, how a picture becomes black and white, and how a job is paced against a simulated printer that grants and withdraws its allowance.
+`node --test` checks that the bytes the pages send are the ones the vendor library builds, that the status of the first real S002 is read as the library reads it, how a picture becomes black and white, and how a job is paced against a simulated printer that grants and withdraws its allowance. For the designer it checks that a dragged item rests on a line and leaves it without a jump, that a label comes back from its file as it went in and a damaged file cannot break the page, and that every design and border of the library can be drawn.
 
 ## Credits
 
 The message layout, the reply reading and the counting of FF03's allowance are adapted from [ThermaLabel](https://github.com/kumodot/ThermaLabel) (MIT, see `LICENSE-ThermaLabel.txt`).
+
+The library's designs and borders are drawn for this project. None comes from an icon set, a font or an emoji.
