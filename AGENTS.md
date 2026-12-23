@@ -16,6 +16,7 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 ## Pitfalls
 
 - The user service manager reads unit files from the login home (`systemctl --user show-environment` shows it), which is not `$HOME` in every agent session.
+- From a browser on Android the S002 is reachable over Low Energy only: Web Serial needs a system pairing, and Android's settings do not pair the S002.
 
 ## Map
 

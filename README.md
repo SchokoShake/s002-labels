@@ -4,7 +4,7 @@ An own label app for the ORGSTA S002 mini sticker printer, to replace the vendor
 
 So far it holds one page, the **printer test**. Its message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
 
-Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, and sends its status every five seconds in the known format. The first print attempt over Low Energy printed nothing. The vendor's Android app talks to the S002 over Bluetooth serial instead; [docs/vendor-app.md](docs/vendor-app.md) has what it sends, byte for byte, and how the first attempt differed.
+Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, and in the first test sent its status every five seconds in the known format. Nothing has printed yet: the first attempt over Low Energy moved no paper, and in the second the printer sent no message at all. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the page has Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, and how both attempts differed.
 
 ## The printer test
 
@@ -12,12 +12,14 @@ Open **https://pop-os.tail55a2be.ts.net:5002/** inside the tailnet, in Chrome on
 
 The page walks through four steps and says for each what a good result looks like and what to try if it fails:
 
-1. Find the printer and list what its Bluetooth services hold.
-2. Ask the questions the vendor app asks at connect, in up to four ways of writing, and report which way the printer answers.
+1. Find the printer, list everything its Bluetooth services hold, and say whether the printer talks.
+2. Ask the questions the vendor app asks at connect, in both ways of writing, and report which way the printer answers.
 3. Feed paper only.
 4. Print the test bar.
 
-Plan B on the same page does steps 2 to 4 over Bluetooth serial, the vendor app's own channel. The log at the bottom records every byte sent and received, with its meaning in words, and can be copied.
+The log at the bottom records every byte sent and received, with its meaning in words, and can be copied. Plan B on the same page does steps 2 to 4 over Bluetooth serial, for a computer whose Bluetooth settings pair the S002.
+
+If nothing prints, the page asks for two recordings and gives the steps: screenshots from the nRF Connect app, which lists every service of the printer, and Android's Bluetooth log of the vendor app printing one label. The log arrives as a bug-report zip. Sent with the Tailscale app to this machine, it is fetched with `sudo tailscale file get ~/Downloads`. Inside the zip the recording is `FS/data/misc/bluetooth/logs/btsnoop_hci.log` on most phones; `btmon -r btsnoop_hci.log` reads it.
 
 The Bluetooth connection is made by the browser on the device that opens the page, not by the machine that serves it.
 

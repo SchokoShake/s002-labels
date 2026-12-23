@@ -6,7 +6,8 @@ Read out of the vendor's Android app "Snap & Tag" (`com.xinye.snaptag`, the zip 
 
 | Step | What the app does | Where |
 |---|---|---|
-| 1 | Opens a classic Bluetooth serial connection: `createInsecureRfcommSocketToServiceRecord` with the Serial Port id `00001101-…`. No pairing, no Low Energy. | `SnPrinterManager.ConnectSppRunnable`; the S002 entry in `SnPrinterConstants.PrinterType` has connection type 0 |
+| 0 | Finds the printer with a Low Energy scan, by the name `S002` or a known address. | `SnBlueToothUtils` (`BluetoothLeScanner.startScan`) |
+| 1 | Opens a classic Bluetooth serial connection to that address: `createInsecureRfcommSocketToServiceRecord` with the Serial Port id `00001101-…`. No pairing, no Low Energy. | `SnPrinterManager.ConnectSppRunnable`; the S002 entry in `SnPrinterConstants.PrinterType` has connection type 0 |
 | 2 | 100 ms later asks for the firmware version: `64 11 01 00 00 00 00 00 00 9b`. The printer answers with command `F1`. | `SnPrinterManager.o000OOo`, `SnPrinterCus.getPrinterVersionInfo` |
 | 3 | 200 ms after connecting asks for the serial number: `64 12 02 00 00 00 00 00 00 9b`. The printer answers with command `F2`. | same, `getPrinterSn` |
 | 4 | Per page, one write of the whole job: speed `64 0a 03 01 00 55 …`, darkness `64 09 04 01 00 0c …` (7, 12 or 15), the picture as `64 00 ss 20 01` + 288 bytes per 4 rows, feed `64 02 ss 02 00 c8 00 …`. | `SnPrinterS002.getPrintData`, `PrintRunnable` |
@@ -14,6 +15,12 @@ Read out of the vendor's Android app "Snap & Tag" (`com.xinye.snaptag`, the zip 
 Every message ends in `00 00 00 00 9b`; `ss` is the running counter. There is no start or end message around a job: first page, last page and the cut option change no byte. The app never sends the status question (`10`); nothing in it calls that function.
 
 The picture is 576 dots per row. The app's page is 554 dots wide; the library puts it at the left end of the row and moves it by the app's shift (−0.5 mm on 57 mm paper: 6 dots to the right), so a full-width row from the app is `03 ff … ff 00 00`. The test bar fills all 576 dots instead.
+
+## Serial without pairing, and why a web page cannot do it
+
+The app never pairs: its printer code calls neither `createBond` nor `getBondedDevices`. The insecure serial socket of step 1 needs no pairing, only the address, which the Low Energy scan gives.
+
+A web page has no such call. Web Serial offers a port only for a device the system has already paired (Chrome's own words: "We only support connecting to devices that are already paired with the system"), and Web Bluetooth is Low Energy only. Android's Bluetooth settings do not pair the S002 (tried on the phone, 2026-12-23), so its serial chooser stays empty. In a browser on Android the S002 can be reached over Low Energy only. The serial channel stays open to native code: an Android app, or a program on a computer that opens the socket directly.
 
 ## Compared with the first test from this page
 
@@ -25,11 +32,21 @@ The job bytes the page sent were the library's bytes, apart from the counter. Th
 
 ## The vendor's Low Energy code
 
-The same app drives another model (Q2) over Low Energy, with code that is not specific to that model (`YKBleManager`, `YkBleDataSplitManager`). It differs from the page's first test in three ways:
+The same app drives another model (Q2) over Low Energy, with code that is not specific to that model (`YKBleManager`, `YkBleDataSplitManager`). The whole app knows three Low Energy services: FF00 (write FF02, notify FF01), FFF0 (write FFF5, notify FFF6) and FFFF (Wi-Fi setup of other models). FF03 and FF10 appear nowhere in it. It differs from the page's first test in four ways:
 
 - It listens on FF01 only, never on FF03.
-- It writes with `BluetoothGatt.writeCharacteristic` and the characteristic's default write type. Android's default for a characteristic that allows it, as FF02 does, is to write without waiting for a confirmation. Pieces are as large as the connection allows, the next one goes when Android reports the last one written.
+- After that it asks Android for packets of 512 bytes (`requestMtu`; 240, 180, 23 if refused) and cuts its writes into pieces of what it got, minus 3. A web page cannot ask for a packet size, and Chrome on Android is reported to stay at the smallest, 20 usable bytes. A confirmed write longer than the packet, like the first test's 180 bytes, then travels as a "long write" in several steps, which simple Bluetooth chips may not pass on. So the page writes 20-byte pieces in both of its ways.
+- It writes with `BluetoothGatt.writeCharacteristic` and the characteristic's default write type. Android's default for a characteristic that allows it, as FF02 does, is to write without waiting for a confirmation. The next piece goes when Android reports the last one written.
 - The first thing it writes is the flow-control token question `64 80 ss 01 00 01 00 00 00 00 9b`. For the Q2 it asks again before each job and sends the job only after the printer's answer.
+
+## Compared with the second test from this page
+
+In the second test the printer sent nothing for 30 seconds: no status on FF01, no answer in any way of writing, and no `01 07` / `02 f0 00` on FF03 when the page began to listen there after six writes. A printer that sends nothing shows nothing about ways of writing, so that test settles none of them. Against the first test, in which the same printer sent its status every five seconds, two things differed:
+
+1. **The way of listening.** The first page switched notifications on for FF01 and FF03 while it listed the services, one right after the other. The second switched on FF01 alone, after the list, as the vendor's Android code does. The chip's own messages on FF03 came in the first test and never in the second, so the chip may open its data channel only for a client that listens on FF03 from the start. Reading cannot prove that: no code for this chip was found.
+2. **The printer was charging.** The app's code gives no hint that this matters: it stores the charging flag and never looks at it; only cover open, battery low, too hot and paper out stop a job. The manual has no rule against printing while charging. But it says the light blinks green while charging, so a printer that is switched off, or has switched itself off, looks the same on the cable as one that is on.
+
+The page therefore listens the first test's way again and says in step 1 whether the printer talks. Its box "Listen on FF01 only" repeats the second test's way on the same printer minutes later, which tells the two causes apart.
 
 ## Messages from the printer
 
@@ -51,3 +68,10 @@ The layout is the same for every model. The first real S002 sent `28 07 03 10 09
 ## What reading cannot settle
 
 Whether the S002 carries out print commands that arrive over Low Energy at all, and if so in which way they must be written. The iPhone app must use Low Energy, but its code was not read. The test page answers this on the printer: it asks the connect questions in each way of writing and reports which one the printer answers.
+
+If the printer talks but stays deaf to the page, two recordings narrow it down; the page has the steps for both:
+
+- **nRF Connect** lists every Low Energy service of the printer. A web page sees only services it asks for by name, and FF10 shows it no characteristics. A service the page never saw would be the place to look next.
+- **Android's Bluetooth log of the vendor app printing one label** shows the serial conversation: it proves or corrects the bytes in this file and shows the printer's answers. It cannot show a Low Energy job, because the Android app sends none to the S002.
+
+If both confirm what is written here and Low Energy still takes no job, a web page on Android cannot print on the S002, and the app needs native code for the serial channel.
