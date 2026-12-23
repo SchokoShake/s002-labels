@@ -43,6 +43,7 @@ export const dot = (x, y) => `M${x} ${y}h.01`;
  * `scale` may be a pair, across and down.
  */
 export function place(path, cx, cy, scale = 1, degrees = 0) {
+  if (/[^MLCQZ\d\s.,-]/.test(path)) throw new Error(`place cannot move this path: ${path}`);
   const [sx, sy] = [scale].flat().concat(scale);
   const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
   return path.replace(/(-?\d*\.?\d+)[ ,](-?\d*\.?\d+)/g, (_, x, y) => `${n(cx + x * sx * cos - y * sy * sin)} ${n(cy + x * sx * sin + y * sy * cos)}`);

@@ -58,7 +58,52 @@ if (group === 'borders') {
     tile(design.name, { length: Math.ceil((h + 8) / MM), wide: 0, items: [{ id: 1, type: 'design', design: design.id, x: 288 - w / 2, y: 4, w, h, turn: 0 }] }, [284 - w / 2, 0, w + 8, h + 8]);
   }
 }
-document.getElementById('about').textContent = `${DESIGNS.size} designs in ${Object.keys(GROUPS).length} groups, ${BORDERS.size} borders. Shown: ${document.querySelectorAll('figure').length}.`;
+/**
+ * Shapes filled as one path cancel out where they overlap in opposite directions. This paints every drawing as it is
+ * and with every shape of a fill by itself, and names those that miss a patch of ink; single dots along an edge are
+ * only the two ways of rounding.
+ */
+function missingInk(steps, width, height, scale) {
+  const paint = (list) => {
+    const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
+    pen.fillStyle = '#fff';
+    pen.fillRect(0, 0, width, height);
+    pen.scale(scale, scale);
+    for (const [how, path, wide = 4] of list) {
+      pen.fillStyle = pen.strokeStyle = how === 'w' || how === 'e' ? '#fff' : '#000';
+      pen.lineWidth = wide;
+      pen.lineCap = how === 'l' ? 'butt' : 'round';
+      pen.lineJoin = how === 'l' ? 'miter' : 'round';
+      if (how === 'f' || how === 'w') pen.fill(new Path2D(path));
+      else pen.stroke(new Path2D(path));
+    }
+    return pen.getImageData(0, 0, width, height).data;
+  };
+  const [whole, apart] = [paint(steps), paint(steps.flatMap(([how, path, wide]) => (how === 'f' ? path.split(/(?=M)/).map((part) => [how, part, wide]) : [[how, path, wide]])))];
+  const lost = Uint8Array.from({ length: width * height }, (_, at) => (whole[at * 4] >= 128 && apart[at * 4] < 128 ? 1 : 0));
+  let worst = 0;
+  lost.forEach((dot, from) => {
+    if (dot !== 1) return;
+    const todo = [from];
+    let size = 0;
+    lost[from] = 2;
+    while (todo.length) {
+      const at = todo.pop();
+      size++;
+      for (const next of [at - width, at + width, at % width ? at - 1 : -1, (at + 1) % width ? at + 1 : -1]) {
+        if (lost[next] === 1) todo.push(next), lost[next] = 2;
+      }
+    }
+    worst = Math.max(worst, size);
+  });
+  return worst >= 6;
+}
+const missing = [
+  ...[...DESIGNS.values()].filter((design) => missingInk(design.steps, design.size[0] * 2, design.size[1] * 2, 2)),
+  ...[...BORDERS.values()].filter((border) => [3, 6, 14].some((thick) => missingInk(border.steps(552, 216, thick, 0), 552, 216, 1))),
+].map((one) => one.name);
+document.getElementById('about').textContent = `${DESIGNS.size} designs in ${Object.keys(GROUPS).length} groups, ${BORDERS.size} borders. Shown: ${document.querySelectorAll('figure').length}. `
+  + (missing.length ? `Ink missing where shapes overlap: ${missing.join(', ')}.` : 'No drawing misses ink where its shapes overlap.');
 </script>
 </body>
 </html>
