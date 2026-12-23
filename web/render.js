@@ -1,3 +1,5 @@
+import { BORDERS } from './borders.js';
+import { DESIGNS } from './designs.js';
 import { brightness, toDots } from './mono.js';
 import { DOTS } from './s002.js';
 
@@ -24,6 +26,22 @@ function blank(width, height) {
 }
 
 const dotsOf = (width, height) => ({ width, height, dots: toDots(brightness(pen.getImageData(0, 0, width, height).data), width) });
+
+/** Paints a drawing's steps, see art.js. */
+function ink(steps) {
+  for (const [how, path, width = 4] of steps) {
+    const shape = new Path2D(path);
+    pen.fillStyle = pen.strokeStyle = how === 'w' || how === 'e' ? '#fff' : '#000';
+    if (how === 'f' || how === 'w') {
+      pen.fill(shape);
+      continue;
+    }
+    pen.lineWidth = width;
+    pen.lineCap = how === 'l' ? 'butt' : 'round';
+    pen.lineJoin = how === 'l' ? 'miter' : 'round';
+    pen.stroke(shape);
+  }
+}
 
 const KINDS = {
   text(item) {
@@ -66,13 +84,41 @@ const KINDS = {
     }
     return { x: item.x, y: item.y, w: item.w, h: item.h };
   },
+  /** A design fills its box; `turn` counts quarter turns clockwise, and the box is the turned design's. */
+  design(item) {
+    const design = DESIGNS.get(item.design);
+    if (design) {
+      const [w, h] = item.turn % 2 ? [item.h, item.w] : [item.w, item.h];
+      pen.save();
+      pen.translate(item.x + item.w / 2, item.y + item.h / 2);
+      pen.rotate((item.turn * Math.PI) / 2);
+      pen.scale(w / design.size[0], h / design.size[1]);
+      pen.translate(-design.size[0] / 2, -design.size[1] / 2);
+      ink(design.steps);
+      pen.restore();
+    }
+    return { x: item.x, y: item.y, w: item.w, h: item.h };
+  },
+  /**
+   * A frame runs around the label, `inset` from its edges; `hollow` is how deep its band reaches inwards.
+   * One without a style is the plain line, drawn as it always was, so that older labels print the same dots.
+   */
   frame(item, width, height) {
-    const edge = item.inset + item.thick / 2;
-    pen.lineWidth = item.thick;
-    pen.beginPath();
-    pen.roundRect(edge, edge, width - 2 * edge, height - 2 * edge, item.round);
-    pen.stroke();
-    return { x: item.inset, y: item.inset, w: width - 2 * item.inset, h: height - 2 * item.inset, hollow: true };
+    const border = BORDERS.get(item.style);
+    const [w, h] = [width - 2 * item.inset, height - 2 * item.inset];
+    if (border) {
+      pen.save();
+      pen.translate(item.inset, item.inset);
+      ink(border.steps(w, h, item.thick, item.round));
+      pen.restore();
+    } else {
+      const edge = item.inset + item.thick / 2;
+      pen.lineWidth = item.thick;
+      pen.beginPath();
+      pen.roundRect(edge, edge, width - 2 * edge, height - 2 * edge, item.round);
+      pen.stroke();
+    }
+    return { x: item.inset, y: item.inset, w, h, hollow: border?.deep?.(item.thick) ?? item.thick };
   },
   line(item) {
     pen.fillRect(item.x, item.y, item.w, item.thick);

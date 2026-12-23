@@ -665,7 +665,7 @@ function touched(item, [x, y]) {
   const reach = 12 / scale;
   const box = shown.boxes.get(item.id);
   const within = (by) => x >= box.x - by && x <= box.x + box.w + by && y >= box.y - by && y <= box.y + box.h + by;
-  return within(reach) && !(box.hollow && within(-2 * reach - item.thick));
+  return within(reach) && !(box.hollow && within(-2 * reach - box.hollow));
 }
 
 /** The item a tap means: the smallest one the finger is on. */

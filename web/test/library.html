@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S002 library as dots</title>
+<link rel="icon" href="data:,">
+<style>
+body { margin: 1rem; background: #1d5a4b; color: #d7ece3; font: .8rem/1.2 system-ui, sans-serif; }
+#sheet { display: flex; flex-wrap: wrap; gap: .75rem; }
+figure { margin: 0; }
+canvas { display: block; background: #fff; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<p id="about"></p>
+<div id="sheet"></div>
+<script type="module">
+import { BORDERS } from '../borders.js';
+import { DESIGNS, GROUPS } from '../designs.js';
+import { MM, draw, show } from '../render.js';
+
+/**
+ * Every design and border as the dots that print, to judge them at the size of a label.
+ * ?group=cute shows one group of designs and ?group=borders the frames; mm= is the designs' size (8),
+ * zoom= how many pixels show one dot (2), size=48x20 the frames' label in millimetres, thick= and round= their settings.
+ * from= and count= show a part of the list.
+ */
+const ask = new URLSearchParams(location.search);
+const number = (name, otherwise) => Number(ask.get(name) ?? otherwise);
+const zoom = number('zoom', 2);
+const group = ask.get('group');
+const part = (list) => list.slice(number('from', 0), number('from', 0) + number('count', 999));
+
+function tile(name, label, crop) {
+  const made = draw(label, () => null, () => {});
+  const whole = document.createElement('canvas');
+  show(whole, made);
+  const [x, y, w, h] = crop ?? [0, 0, made.width, made.height];
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, { width: w, height: h });
+  canvas.getContext('2d').drawImage(whole, -x, -y);
+  canvas.style.width = `${w * zoom}px`;
+  const figure = document.createElement('figure');
+  figure.append(canvas, name);
+  document.getElementById('sheet').append(figure);
+}
+
+if (group === 'borders') {
+  const [across, down] = (ask.get('size') ?? '48x20').split('x').map(Number);
+  for (const border of part([...BORDERS.values()])) {
+    tile(border.name, { length: across === 48 ? down : across, wide: across === 48 ? 0 : 1, items: [{ id: 1, type: 'frame', style: border.id, inset: 12, thick: number('thick', 6), round: number('round', 0) }] });
+  }
+} else {
+  const dots = number('mm', 8) * MM;
+  for (const design of part([...DESIGNS.values()].filter((one) => !group || one.group === group))) {
+    const [w, h] = design.size[0] >= design.size[1] ? [dots, Math.round((dots * design.size[1]) / design.size[0])] : [Math.round((dots * design.size[0]) / design.size[1]), dots];
+    tile(design.name, { length: Math.ceil((h + 8) / MM), wide: 0, items: [{ id: 1, type: 'design', design: design.id, x: 288 - w / 2, y: 4, w, h, turn: 0 }] }, [284 - w / 2, 0, w + 8, h + 8]);
+  }
+}
+document.getElementById('about').textContent = `${DESIGNS.size} designs in ${Object.keys(GROUPS).length} groups, ${BORDERS.size} borders. Shown: ${document.querySelectorAll('figure').length}.`;
+</script>
+</body>
+</html>
