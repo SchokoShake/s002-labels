@@ -25,6 +25,7 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 - `web/s002.js`: message builder and reply reader. `web/pacing.js`: writes a job by the chip's allowance. `web/printer.js`: the designer's connection. `web/render.js`, `web/mono.js`: a label as dots.
 - `web/designs.js`, `web/borders.js`: the library's drawings, built with `web/art.js`; look at a changed one as dots on `web/test/library.html`. `web/snap.js`: aligning while dragging. `web/file.js`: labels as files.
 - `test/`: checks of the bytes, the black-and-white conversion, the pacing, the aligning, the label files, and that the library can be drawn. `s002-labels.service`: template for the user service.
+- `.github/workflows/pages.yml`: every push to main runs the tests, then publishes `web/` at https://schokoshake.github.io/s002-labels/, so everything under `web/` is public.
 - `docs/vendor-app.md`: what the vendor app sends and how the printer's replies read; read it before changing messages or the way of writing.
 
 ## Maintaining this file
