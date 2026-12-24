@@ -1,403 +1,865 @@
-import { DROP, HEART, LEAF, ROUND, arc, around, at, box, circle, dot, oval, place, poly, rays, star } from './art.js';
+import { DROP, HEART, LEAF, ROUND, SPARK, arc, around, at, box, circle, curve, oval, place, poly, rays, round, soft, star, twin } from './art.js?v=2';
 
 /**
- * The library's little designs, each drawn as art.js's steps into a square of 48 (or its own `size`), bold enough
- * to print 8 mm small: lines 4 wide, gaps no narrower than 3.
+ * The library's little designs, each drawn as art.js's steps into a square of 48 (or its own `size`), from back to
+ * front. All follow one hand, made to print 8 mm small: a white body inside a round contour of 3, finer lines of 2
+ * within it, a few parts in solid black, and a glint on what is black and round. Gaps are no narrower than 2.
+ * A label names a design by its `id` and keeps its width to height, so neither may change once it is published.
  */
 export const GROUPS = {
-  cute: 'Cute', food: 'Food', kitchen: 'Kitchen', home: 'Home', garden: 'Plants', gifts: 'Handmade', post: 'Post', signs: 'Signs', cool: 'Cool',
-  seasons: 'Seasons', lines: 'Lines',
+  cute: 'Cute', faces: 'Faces', animals: 'Animals', food: 'Food', fruit: 'Fruit & veg', sweets: 'Sweets', drinks: 'Drinks', kitchen: 'Kitchen',
+  home: 'Home', clothes: 'Clothes', tools: 'Tools', office: 'School & office', kids: 'Kids', garden: 'Plants', sky: 'Weather', gifts: 'Handmade',
+  party: 'Party', xmas: 'Christmas', seasons: 'Halloween & Easter', post: 'Post', signs: 'Signs', badges: 'Badges', travel: 'Travel', cool: 'Cool', lines: 'Lines',
 };
 export const DESIGNS = new Map();
-const add = (group, id, name, words, steps, size = [48, 48]) =>
-  DESIGNS.set(id, { id, group, name, words, steps: steps.flatMap((step) => (typeof step[0] === 'string' ? [step] : step)), size });
+const flat = (steps) => steps.flatMap((step) => (typeof step[0] === 'string' ? [step] : flat(step)));
+const add = (group, id, name, words, steps, size = [48, 48]) => DESIGNS.set(id, { id, group, name, words, steps: flat(steps), size });
 
+const LINE = 3;
 /**
  * Each shape is a step of its own: shapes filled as one path cancel each other out where they overlap, if one runs
  * clockwise and the other does not.
  */
 const fill = (...paths) => paths.map((path) => ['f', path]);
 const white = (...paths) => paths.map((path) => ['w', path]);
-const line = (path, width = 4) => ['s', path, width];
-const cut = (path, width = 4) => ['e', path, width];
-/** The same path on the other side of the square's middle; for paths `place` can move. */
+const body = (...paths) => paths.flatMap((path) => [['w', path], ['s', path, LINE]]);
+const black = (...paths) => paths.flatMap((path) => [['f', path], ['s', path, LINE]]);
+const line = (path, width = LINE) => ['s', path, width];
+const fine = (path, width = 2) => ['s', path, width];
+const glint = (path, width = 2.2) => ['e', path, width];
+/** A fluffy outline around circles that overlap, each `[x, y, r]`. */
+const puff = (...circles) => [fill(...circles.map(([x, y, r]) => circle(x, y, r + LINE / 2))), white(...circles.map(([x, y, r]) => circle(x, y, r - LINE / 2)))];
+/** The same path on the other side of the square's middle. */
 const mirror = (path) => place(path, 48, 0, [-1, 1]);
 const both = (path) => path + mirror(path);
+const pair = (path) => [path, mirror(path)];
 /** An even shape of `count` corners, the first on top. */
-const sides = (cx, cy, count, r) => poly(...Array.from({ length: count }, (_, i) => at(cx, cy, r, -90 + (i * 360) / count)));
+const sides = (cx, cy, count, r) => Array.from({ length: count }, (_, i) => at(cx, cy, r, -90 + (i * 360) / count));
+const starry = (cx, cy, r, soften = r / 7) => round(soften, ...Array.from({ length: 10 }, (_, i) => at(cx, cy, i % 2 ? r * 0.52 : r, -90 + i * 36)));
+/** Two eyes `apart` from the middle and a small smile between them, in black or, on black, in white. */
+const face = (x, y, apart = 6, on = 'white', size = 1) => [
+  [on === 'white' ? 'f' : 'w', circle(x - apart, y, 2.1 * size) + circle(x + apart, y, 2.1 * size)],
+  [on === 'white' ? 's' : 'e', arc(x, y + 0.6, 3 * size, 15, 165), 2],
+];
 
-add('cute', 'heart', 'Heart', 'love like valentine', [fill(place(HEART, 24, 24.5, 21))]);
-add('cute', 'heart-line', 'Heart outline', 'love like valentine', [line(place(HEART, 24, 24.5, 19))]);
-add('cute', 'hearts', 'Two hearts', 'love pair couple valentine', [fill(place(HEART, 18, 28, 15, -12), place(HEART, 36, 13, 9.5, 14))]);
-add('cute', 'star', 'Star', 'favourite best night', [fill(star(24, 25.5, 5, 23, 10.5))]);
-add('cute', 'star-line', 'Star outline', 'favourite best night', [line(star(24, 25.5, 5, 20, 9.5))]);
-add('cute', 'sparkle', 'Sparkles', 'shine twinkle magic new clean', [fill(star(19, 28, 4, 18, 5.5), star(37, 11, 4, 9, 3))]);
-add('cute', 'smile', 'Smile', 'face happy smiley', [line(circle(24, 24, 20)), fill(circle(17, 19, 3), circle(31, 19, 3)), line(arc(24, 23, 11, 25, 155))]);
-add('cute', 'cat', 'Cat', 'pet animal kitten face', [
-  fill(both('M6 4L21 12L9 25Z')), white(circle(24, 27, 17)), line(circle(24, 27, 17)),
-  fill(circle(17, 25, 2.7), circle(31, 25, 2.7), 'M21.5 30.5L26.5 30.5L24 33.5Z'), line('M19.5 35.5Q21.8 38.2 24 35.5Q26.2 38.2 28.5 35.5', 3),
+add('cute', 'heart', 'Heart', 'love like valentine', [black(place(HEART, 24, 25, 19.5)), glint(arc(15.8, 17, 6.5, 185, 262), 2.6)]);
+add('cute', 'heart-line', 'Heart outline', 'love like valentine', [body(place(HEART, 24, 25, 19.5)), fine(arc(15.8, 17, 5.5, 185, 262))]);
+add('cute', 'hearts', 'Two hearts', 'love pair couple valentine', [
+  body(place(HEART, 18.5, 29, 15.5, -10)), fine(arc(12.2, 24, 4.3, 175, 255)), glint(place(HEART, 37.5, 12.5, 7.5, 14), 7.4), black(place(HEART, 37.5, 12.5, 7.5, 14)),
 ]);
-add('cute', 'dog', 'Dog', 'pet animal puppy face', [
-  fill(place(ROUND, 9, 21, [6, 12], 10), place(ROUND, 39, 21, [6, 12], -10)), white(box(11, 8, 26, 32, 12)), line(box(11, 8, 26, 32, 12)),
-  fill(circle(18, 21, 2.7), circle(30, 21, 2.7), oval(24, 28.5, 4, 3)), line('M24 31V34M19 34.5Q21.5 37.5 24 34.5Q26.5 37.5 29 34.5', 3),
+add('cute', 'heart-face', 'Happy heart', 'love face kawaii smile', [body(place(HEART, 24, 25, 19.5)), face(24, 21.5, 7.5, 'white', 1.15), fill(both(oval(10.8, 25.5, 2.2, 1.3)))]);
+add('cute', 'heart-arrow', 'Heart with arrow', 'love cupid valentine amor', [
+  line('M4 39L44 9'), line('M36.5 8.5L44.5 8.5L42.5 16.5'), fine('M3.5 33.5L9 35.5L9.5 41.5M7.5 30.5L13 32.5L13.5 38.5'), black(place(HEART, 24, 25, 13.5)), glint(arc(18.3, 19.3, 4, 185, 262)),
 ]);
-add('cute', 'bunny', 'Bunny', 'rabbit pet animal easter face', [
-  line(place(ROUND, 17, 13, [4.6, 10.5], -8) + place(ROUND, 31, 13, [4.6, 10.5], 8)), white(circle(24, 31, 14)), line(circle(24, 31, 14)),
-  fill(circle(18.5, 29, 2.5), circle(29.5, 29, 2.5), 'M21.5 33L26.5 33L24 36.5Z'),
+add('cute', 'heart-wings', 'Heart with wings', 'love angel flying', [
+  body(...pair('M29 25C32 16 39 11 46 12C46 16 45 18 43 19.5C44 22.5 42 25.5 39.5 26C39.5 29.5 34 32.5 29 31Z')), fine(both('M34 23C36.5 21 39 20 42 19.6M33.5 27.5C35.5 26.6 37 26.2 39 26')),
+  glint(place(HEART, 24, 27, 10), 6.6), black(place(HEART, 24, 27, 10)), glint(arc(19.8, 22.8, 3, 185, 262), 2),
 ]);
-add('cute', 'bear', 'Bear', 'teddy toy animal face', [
-  fill(circle(10.5, 11.5, 7.5), circle(37.5, 11.5, 7.5)), white(circle(24, 26, 18)), line(circle(24, 26, 18)),
-  fill(circle(16.5, 23, 2.7), circle(31.5, 23, 2.7), oval(24, 30, 3.6, 2.6)), line(oval(24, 32.5, 7.5, 6), 3),
-]);
-add('cute', 'paw', 'Paw', 'pet dog cat animal print', [fill(
-  'M24 23C30 23 36.5 30 36.5 36C36.5 42 30 41 24 41C18 41 11.5 42 11.5 36C11.5 30 18 23 24 23Z',
-  place(ROUND, 9, 23, [4.3, 5.8], -25), place(ROUND, 18.5, 12.5, [4.6, 6.2], -8), place(ROUND, 29.5, 12.5, [4.6, 6.2], 8), place(ROUND, 39, 23, [4.3, 5.8], 25),
-)]);
+add('cute', 'heart-broken', 'Broken heart', 'love sad lost', [black(place(HEART, 24, 25, 19.5)), glint('M24 13L28 20L20.5 26L26 31.5L23.5 41', 3)]);
+add('cute', 'heart-beat', 'Heartbeat', 'love pulse health nurse life', [body(place(HEART, 24, 25, 19.5)), line('M9 25H16.5L20 17.5L26 32.5L29.5 25H39', 2.6)]);
+add('cute', 'star', 'Star', 'favourite best night', [black(starry(24, 25.5, 20)), glint('M17 23.5L21 22.5L22.7 18.8', 2.4)]);
+add('cute', 'star-line', 'Star outline', 'favourite best night', [body(starry(24, 25.5, 20))]);
+add('cute', 'star-face', 'Happy star', 'favourite best night kawaii smile', [body(starry(24, 25.5, 21, 5)), face(24, 24, 5, 'white', 1.05)]);
+add('cute', 'stars', 'Stars', 'night favourite best rating', [black(starry(18, 28, 14)), glint('M13 26.5L16 25.8L17.2 23.2', 2), body(starry(38, 12, 7.5, 1)), body(starry(39.5, 38, 5.5, 0.8))]);
+add('cute', 'shooting-star', 'Shooting star', 'wish comet night luck', [black(place(starry(0, 0, 13), 31, 18, 1, 12)), glint('M26.6 16.8L29.5 16.6L31 14', 2), line('M4 42Q12 38 18 31M10 45Q18 41 24 34.5M3 32Q8 30 13 25')]);
+add('cute', 'sparkle', 'Sparkles', 'shine twinkle magic new clean', [fill(place(SPARK, 19, 28, 18.5), place(SPARK, 38.5, 12, 9.5), place(SPARK, 40, 38, 6))]);
 add('cute', 'bow', 'Bow', 'ribbon gift hair pretty', [
-  fill(both('M22 23L7 11C5 9.5 3 10.5 3 13L3 33C3 35.5 5 36.5 7 35Z'), 'M21.5 27L10 43L19.5 40.5L24 33.5L28.5 40.5L38 43L26.5 27Z'),
-  cut(box(19, 17, 10, 12, 3.5), 2.6), fill(box(19, 17, 10, 12, 3.5)),
+  body(...pair(soft([25, 25, 1], [30, 29], [38, 43, 1], [32, 40.5, 1], [27.5, 44, 1], [24, 33]))), body(...pair(soft([25, 21], [34, 11.5], [43, 10.5], [45.5, 20], [43, 29.5], [34, 28.5]))),
+  fine(both('M31 18.5L37.5 16M31.5 22L37.5 23.5')), black(box(20.5, 15.5, 7, 9.5, 3)),
 ]);
-add('cute', 'flower', 'Flower', 'daisy blossom bloom spring', [fill(around(24, 24, 8, 12.5, (x, y) => circle(x, y, 6.6))), white(circle(24, 24, 6.5)), fill(circle(24, 24, 3))]);
-add('cute', 'cloud', 'Cloud', 'sky weather soft dream', [line('M13 37C7 37 4 33 4 29C4 24.5 7 21.5 11.5 21.5C11.5 14.5 16.5 10 22.5 10C27.5 10 31.5 13 33.5 17.5C39.5 16.5 44 21 44 27.5C44 33 40 37 35 37Z')]);
-add('cute', 'rainbow', 'Rainbow', 'sky colour arc hope', [line(arc(24, 37, 20, 180, 360) + arc(24, 37, 13.5, 180, 360) + arc(24, 37, 7, 180, 360), 3.6)]);
-add('cute', 'sun', 'Sun', 'sunny summer day weather warm', [fill(circle(24, 24, 9.5)), line(rays(24, 24, 8, 15, 21))]);
-add('cute', 'moon', 'Moon', 'night sleep crescent', [fill('M24.9 4.2A20 20 0 1 0 40.3 32A16 16 0 1 1 24.9 4.2z')]);
-add('cute', 'butterfly', 'Butterfly', 'insect wings spring garden', [
-  fill(both(place(ROUND, 13, 20, [9.5, 10], -18)), both(place(ROUND, 15, 35.5, [7, 7.5], 12))),
-  cut('M24 9V44', 10), line('M24 14V40'), line(both('M24 14C23 9 20 5.5 16 4.5'), 2.6),
+add('cute', 'crown', 'Crown', 'king queen royal best prince princess', [
+  body(round(2, [7, 40], [4, 15], [15, 25], [24, 9], [33, 25], [44, 15], [41, 40])), fine('M6.5 33H41.5'), black(circle(4, 12.5, 1.6), circle(24, 6.5, 1.6), circle(44, 12.5, 1.6)),
+  fill(place(HEART, 24, 27, 3.8), circle(15, 36.6, 1.4), circle(24, 36.6, 1.4), circle(33, 36.6, 1.4)),
 ]);
-add('cute', 'bee', 'Bee', 'insect honey buzz garden', [
-  white(both(place(ROUND, 9, 24, [8, 5], 28))), line(both(place(ROUND, 9, 24, [8, 5], 28)), 3),
-  fill(oval(24, 30, 10, 14), circle(24, 12.5, 6.2)), cut('M12 26H36M12 33.5H36', 3.2), line(both('M21.5 8C20.5 5 18.5 3.5 16 3.5'), 2.6),
+add('cute', 'gem', 'Gem', 'diamond jewel precious shiny', [
+  body(round(2, [14, 8], [34, 8], [45, 20], [24, 44], [3, 20])), fill(poly([31.5, 20], [43, 20], [25.5, 41])), fine('M4 20H44M14.5 9L17 20L24 43L31 20L33.5 9M17 20L24 9L31 20'),
 ]);
-add('cute', 'ladybug', 'Ladybird', 'ladybug insect luck garden beetle', [
-  line('M19 9C18 5 15.5 3.5 13 3.5M29 9C30 5 32.5 3.5 35 3.5', 2.6), fill(circle(24, 12, 7.5), circle(24, 28, 17)),
-  cut('M24 12.5V45', 2.6), cut('M7 19.5Q24 12 41 19.5', 2.6), white(circle(15, 26, 3.4), circle(33, 26, 3.4), circle(16, 37, 3), circle(32, 37, 3)),
+add('cute', 'kiss', 'Kiss', 'lips mouth love lipstick', [
+  black('M3 23C10 18 15 11 19.5 11C22 11 23 12.5 24 13.5C25 12.5 26 11 28.5 11C33 11 38 18 45 23C40 32 33 38 24 38C15 38 8 32 3 23Z'), glint('M8 23Q16 20.5 20 22Q24 24 28 22Q32 20.5 40 23', 2.4), glint('M17 32Q21 34 26 33.5'),
 ]);
-add('cute', 'mushroom', 'Mushroom', 'toadstool forest fungi autumn', [
-  fill('M4 27C4 14 13 5 24 5C35 5 44 14 44 27Z'), white(circle(14.5, 18, 3.6), circle(27, 13, 4), circle(36, 21, 3)),
-  line('M18 27V38C18 42 20 44 24 44C28 44 30 42 30 38V27'),
+add('cute', 'love-letter', 'Love letter', 'heart envelope mail valentine', [
+  body(box(4, 13, 40, 28, 3)), fine('M5.5 39.5L18 27M42.5 39.5L30 27'), line('M5 15L21 29Q24 31.5 27 29L43 15', 2.6), black(place(HEART, 24, 15, 9)), glint(arc(20, 11, 2.6, 185, 262), 1.8),
 ]);
-add('cute', 'balloon', 'Balloon', 'party birthday celebrate', [
-  fill(oval(24, 19, 14.5, 16.5), 'M21 35L27 35L26 39.5L22 39.5Z'), cut(arc(24, 19, 9, 195, 250), 3), line('M24 40C20 42 28 44 24 46.5', 2.6),
-]);
-add('cute', 'crown', 'Crown', 'king queen royal best prince', [
-  fill('M7 35L4 15L15 25L24 10L33 25L44 15L41 35Z', box(7, 38, 34, 5.5, 1.5), circle(4, 12, 3.3), circle(24, 7, 3.3), circle(44, 12, 3.3)),
-]);
-add('cute', 'gem', 'Gem', 'diamond jewel precious shiny', [line('M5 18L14 7L34 7L43 18L24 43Z'), line('M5 18H43M17 18L24 42M31 18L24 42M14 7L17 18M34 7L31 18', 3)]);
-add('cute', 'ghost', 'Ghost', 'boo halloween spooky', [
-  fill('M8 40C9 34 10 29 10 22C10 12 16 5 24 5C32 5 38 12 38 22C38 30 39 35 45 38C41 42.5 33 42.5 29 39C27 42.5 22 43 19 40C16 43.5 10.5 43.5 8 40Z'),
-  white(oval(19, 19, 2.9, 3.9), oval(29, 19, 2.9, 3.9)), cut(arc(24, 25, 5.5, 35, 145), 2.8),
-]);
-add('cute', 'fish', 'Fish', 'sea water pet aquarium', [fill('M3 24C9 12.5 22 10.5 31.5 17.5L44 9V39L31.5 30.5C22 37.5 9 35.5 3 24Z'), white(circle(12.5, 21.5, 2.6)), cut('M21 17.5Q25 24 21 30.5', 2.6)]);
-add('cute', 'bird', 'Bird', 'chick tweet spring animal', [
-  fill(circle(27, 28, 15), circle(15, 15, 9), 'M7.5 12.5L1.5 16L8 19.5Z', 'M36 18L47 12L46 28L38 30Z'), white(circle(13, 13.5, 2.3)), cut('M20.5 27Q26 35.5 32 29', 2.8),
-  line('M23 42V46M31 42V46', 2.8),
+add('cute', 'unicorn', 'Unicorn', 'horse magic fairy tale', [
+  black(soft([29, 14], [40, 17], [44, 28], [42, 43, 1], [33, 40], [31, 27])), body(round(1, [20.5, 15], [14, 1.5], [27.5, 11.5])), fine('M18.5 8.5L22 6.5'),
+  body(soft([20, 14], [28, 10.5], [34, 16], [35, 28], [37, 43, 1], [21, 43, 1], [21, 33], [12, 35], [5, 31], [6.5, 25], [14, 20])), body(soft([28, 5, 1], [33.5, 13], [27.5, 14])),
+  fill(circle(19.5, 21.5, 2.1), circle(9.5, 28.5, 1.2)), fine(arc(11.5, 29.6, 3.4, 40, 130)), glint('M36.5 20Q40 25 39.5 34'),
 ]);
 
-add('food', 'apple', 'Apple', 'fruit orchard healthy', [
-  fill('M24 15C20 10.5 8 10.5 8 24C8 36 16 44 21 44C22.5 44 23 43 24 43C25 43 25.5 44 27 44C32 44 40 36 40 24C40 10.5 28 10.5 24 15Z', place(LEAF, 26.5, 9.5, 11, -22)),
-  line('M24 15C24 11 24.5 8 26 5.5', 3),
+const head = body(circle(24, 24, 20));
+const eyes = fill(both(oval(16.5, 19, 2.5, 3.6)));
+const glad = line(both('M12.5 20.5Q16.5 14.5 20.5 20.5'), 2.8);
+const cheeks = fine(both('M9.5 27.5L11.5 24.5M13.5 28L15.5 25'));
+const grin = [fill('M12 26.5H36C36 34.5 31 39.5 24 39.5C17 39.5 12 34.5 12 26.5Z'), white(oval(24, 36.6, 5, 2.2))];
+add('faces', 'smile', 'Smile', 'face happy smiley glad', [head, eyes, line(arc(24, 24, 10.5, 22, 158)), fine(both('M12.2 26.6L15.6 28.8'))]);
+add('faces', 'laugh', 'Laughing', 'face happy smiley joy haha', [head, glad, grin]);
+add('faces', 'in-love', 'In love', 'face heart eyes smiley adore', [head, black(...pair(place(HEART, 16, 18.5, 4.6, -8))), line(arc(24, 24, 10, 25, 155))]);
+add('faces', 'wink', 'Winking', 'face smiley joke flirt', [head, fill(oval(16.5, 19, 2.5, 3.6)), line('M27.5 19.5Q31.5 16 35.5 19.5'), line('M14 28Q22 38 34 27.5')]);
+add('faces', 'shades', 'Cool face', 'sunglasses smiley relaxed', [head, black('M8 15H22.5V18C22.5 22.5 19.5 24.5 15.5 24.5C11.5 24.5 8.6 22 8 15Z', 'M40 15H25.5V18C25.5 22.5 28.5 24.5 32.5 24.5C36.5 24.5 39.4 22 40 15Z'), glint('M12 18L14 21M29.5 18L31.5 21', 2), line('M17 32.5Q26 36.5 32 30')]);
+add('faces', 'tongue', 'Cheeky', 'face tongue out smiley silly joke', [head, eyes, body('M22.5 29V35A4.6 4.6 0 0 0 31.7 35V29Z'), line('M13.5 27.5Q24 32 34.5 27.5'), fine('M27.1 31V35')]);
+add('faces', 'shy', 'Shy', 'face blush smiley sweet cute', [head, glad, cheeks, line(arc(24, 26, 5, 20, 160), 2.6)]);
+add('faces', 'star-eyes', 'Amazed', 'face star eyes smiley wow great', [head, black(...pair(starry(15.8, 18.8, 5.2, 0.6))), grin]);
+add('faces', 'clever', 'Clever', 'face glasses smiley nerd school teacher', [head, body(circle(15.5, 20, 6), circle(32.5, 20, 6)), line('M21.5 19Q24 17.5 26.5 19M9.5 19L5 17M38.5 19L43 17', 2.6), fill(both(circle(16, 20.5, 2.2))), line(arc(24, 25, 9, 35, 145))]);
+add('faces', 'surprised', 'Surprised', 'face oh smiley wow shock', [head, body(...pair(circle(16, 19, 4))), fill(both(circle(16.5, 19.5, 1.8))), fine(both('M12 10.5Q15 8.5 18 9.5')), black(oval(24, 33, 2.8, 4))]);
+add('faces', 'sad', 'Sad', 'face cry tear smiley unhappy', [head, eyes, fine(both('M12 13.5Q15.5 13 18.5 10.5')), line(arc(22, 38.5, 7, 215, 325)), body(place(DROP, 35, 29, 4.6))]);
+add('faces', 'angry', 'Angry', 'face cross smiley mad grumpy', [head, fill(both(circle(17, 22, 2.8))), line(both('M10.5 14.5L20.5 19')), line('M16.5 34.5Q20 30.5 24 32.5Q28 34.5 31.5 31')]);
+add('faces', 'sleepy', 'Sleepy', 'face asleep night tired smiley bed', [body(circle(20.5, 27.5, 17)), line('M9.5 26.5Q13 30 16.5 26.5M22.5 26.5Q26 30 29.5 26.5', 2.8), black(oval(19.5, 35.5, 2, 2.6)), line('M34 4H42L34 13H42'), fine('M41.5 18H46L41.5 23H46')]);
+add('faces', 'angel', 'Angel', 'face halo good smiley nice', [line(oval(24, 6.5, 10.5, 3.6), 2.6), body(circle(24, 28.5, 16.8)), line(both('M14 26Q17.5 21 21 26'), 2.8), line(arc(24, 28.5, 8, 25, 155), 2.8)]);
+add('faces', 'devil', 'Devil', 'face horns naughty smiley bad', [black(...pair(soft([33, 13, 1], [42, 3, 1], [41, 18, 1]))), body(circle(24, 27, 18)), fill(both(circle(17, 25, 2.5))), line(both('M12 18L20 21.5'), 2.8), line('M14 31.5Q24 40.5 34 31.5'), fill(...pair(poly([27.5, 34.5], [32, 33], [30.4, 38.5])))]);
+add('faces', 'party-face', 'Party face', 'birthday celebrate smiley hat', [body(circle(24, 29.5, 16)), black(round(1.5, [15, 15.5], [27, 1.5], [33, 14.5])), glint('M21 10.5L30 7M18 14.5L31.5 10.5', 2), line(both('M14.5 28Q18 23.5 21 28'), 2.8), line(arc(24, 29, 8, 25, 155), 2.8), fill(circle(6, 12, 1.8), circle(42, 9, 1.8), circle(40.5, 17.5, 1.4), circle(9.5, 4.5, 1.4))]);
+add('faces', 'moustache', 'Moustache', 'beard man dad gentleman hipster', [black(twin([24, 21, 1], [30, 17.5], [36, 22], [45, 20, 1], [40, 30], [30, 30], [24, 26, 1])), glint(both('M28.5 21.5Q32 21.5 35 25'), 2)]);
+add('animals', 'cat', 'Cat', 'pet animal kitten face', [
+  body(twin([24, 14], [31, 14, 1], [39.5, 4.5, 1], [42, 18], [44, 28], [37, 39.5], [24, 42.5])), fill(...pair(round(1, [35, 13.5], [38.2, 9.5], [39.3, 17]))),
+  fine('M24 14.5V20M19 15V18.5M29 15V18.5'), fill(both(oval(15, 26.5, 2.5, 3)), round(1, [21.5, 30], [26.5, 30], [24, 33])), fine('M18.8 33.5Q21.5 37 24 33.5Q26.5 37 29.2 33.5'), fine(both('M36.5 30L46.5 28M36.5 33.5L46 35')),
 ]);
-add('food', 'pear', 'Pear', 'fruit orchard', [
-  fill('M24 9C28 9 30 13 30 17.5C30 22.5 38 26 38 34C38 41 32 44 24 44C16 44 10 41 10 34C10 26 18 22.5 18 17.5C18 13 20 9 24 9Z', place(LEAF, 25, 6.5, 10, -12)),
-  line('M24 9V4', 3),
+add('animals', 'cat-sit', 'Sitting cat', 'pet animal black silhouette', [
+  line('M35 42C46 42 47 33 41.5 28', 4.4), black(twin([24, 20], [31, 24], [36, 36], [34.5, 43, 1], [24, 43])), black(twin([24, 9.5], [28.5, 9.5, 1], [33.5, 3, 1], [35, 13], [31, 20.5], [24, 22])), glint('M15.5 23.6Q24 28.4 32.5 23.6', 2.4),
+  white(circle(24, 27.5, 1.6)),
 ]);
-add('food', 'cherry', 'Cherries', 'fruit berry sweet jam', [
-  fill(circle(13, 35, 9), circle(34, 36.5, 9), place(LEAF, 31, 5.5, 13, 28)), white(circle(10, 32, 2.1), circle(31, 33.5, 2.1)),
-  line('M13.5 27C14 17 21 9 31 5.5M34 28C34.5 19 33.5 12 31 5.5', 3),
+add('animals', 'dog', 'Dog', 'pet animal puppy face', [
+  body(twin([24, 7.5], [34, 10], [38, 21], [37, 33], [31, 41], [24, 43])), fill(soft([28, 12], [35, 13.5], [36.5, 22], [31, 26], [26.5, 20])),
+  black(...pair(soft([33.5, 9.5], [41, 10], [45.5, 20], [43, 31], [38.5, 28], [37, 18]))), fill(circle(16.5, 20.5, 2.3)), white(circle(31.5, 20.5, 2.4)), fill(circle(31.5, 20.7, 1.2)),
+  black(oval(24, 28, 3, 1.8)), fine('M24 30V33.5M17.5 32.5Q20.5 37 24 33.5Q27.5 37 30.5 32.5'), fine('M21.8 36.5Q22 40 24 40Q26 40 26.2 36.5'),
 ]);
-add('food', 'strawberry', 'Strawberry', 'fruit berry sweet jam summer', [
-  fill('M24 45C16 41 7 31 7 22C7 16 12 13 17 14C20 14.6 22 16 24 16C26 16 28 14.6 31 14C36 13 41 16 41 22C41 31 32 41 24 45Z', 'M24 16L13 7L21.5 9.5L24 3L26.5 9.5L35 7Z'),
-  white(circle(16, 23.5, 1.7), circle(24, 23.5, 1.7), circle(32, 23.5, 1.7), circle(20, 30.5, 1.7), circle(28, 30.5, 1.7), circle(24, 37.5, 1.7)),
+add('animals', 'bunny', 'Bunny', 'rabbit pet animal easter face', [
+  body(...pair(place(ROUND, 32, 13.5, [5, 11.5], 10))), fine(both('M32.3 8Q33.5 14 31.4 20')), body(twin([24, 21], [34, 23], [39.5, 32], [34, 42], [24, 44])),
+  fill(both(circle(16.5, 31, 2.3)), round(1, [22, 34], [26, 34], [24, 36.5])), fine('M20.4 38.6Q22.5 40.6 24 37.5Q25.5 40.6 27.6 38.6'), fine(both('M33 35L36.5 34.5')),
 ]);
-add('food', 'lemon', 'Lemon', 'citrus fruit sour juice', [
-  fill(place('M-1 0C-.82 -.08 -.74 -.64 0 -.64C.74 -.64 .82 -.08 1 0C.82 .08 .74 .64 0 .64C-.74 .64 -.82 .08 -1 0Z', 24, 24, 22, -32)), cut(arc(24, 24, 9.5, 205, 262), 2.8),
+add('animals', 'bear', 'Bear', 'teddy toy animal face', [
+  body(...pair(circle(37.5, 12, 6.8))), fill(both(circle(37.5, 12, 3))), body(twin([24, 7.5], [36, 11.5], [43, 25], [37, 38.5], [24, 43])), fine(oval(24, 31.5, 8.6, 7)),
+  fill(both(circle(15.5, 23, 2.4)), oval(24, 28.5, 3.8, 2.6)), fine('M24 30.5V33M20.5 33.4Q22.3 35.6 24 33.4Q25.7 35.6 27.5 33.4'),
 ]);
-add('food', 'citrus', 'Citrus slice', 'orange lemon lime juice fruit', [line(circle(24, 24, 20)), line(rays(24, 24, 8, 4, 14), 3)]);
-add('food', 'grapes', 'Grapes', 'fruit wine vine bunch', [
-  fill(...[[12.8, 17], [24, 17], [35.2, 17], [18.4, 26.7], [29.6, 26.7], [24, 36.4]].map(([x, y]) => circle(x, y, 4.8))), line('M24 11V5M24 7C27 4 31 4 34.5 6', 3),
+add('animals', 'panda', 'Panda', 'bear animal face bamboo', [
+  black(...pair(circle(37.5, 11, 5.4))), body(twin([24, 7.5], [36, 11.5], [44, 25], [37, 39], [24, 43])), fill(both(place(ROUND, 32.5, 25, [4.6, 6.4], -35))), white(both(circle(32, 24, 1.9))),
+  black(oval(24, 31, 2, 1)), fine('M20 34.6Q22.2 37 24 34.4Q25.8 37 28 34.6'),
 ]);
-add('food', 'carrot', 'Carrot', 'vegetable root garden', [
-  fill('M30.5 14.5C34.5 18.5 33 23.5 29 27.5L9.5 44C7 46 3.5 42.5 5.5 40L21 19.5C24.5 15 27.5 12 30.5 14.5Z'), cut('M21.5 23.5L26 28M15 31.5L19.5 36', 2.6),
-  line('M31.5 15.5C33 10.5 35.5 7 39 4M32.5 16.5C37 13.5 41 12.5 45 12.5M32 16C36 11 40 8 44 6.5', 3.2),
+add('animals', 'fox', 'Fox', 'animal forest face clever', [
+  black(twin([24, 13], [30, 13, 1], [40.5, 4, 1], [42, 17], [45, 27, 1], [35, 36], [24, 43])), white(...pair('M43 28C36 25 30 27 26.5 33L24.5 40.5C31 38 39 34 43 28Z')),
+  white(...pair(round(1, [35, 14], [38.6, 9.5], [39, 17.5]))), white(both(oval(15.8, 22.3, 1.8, 2.3))), black(oval(24, 41.5, 1.8, 1.2)),
 ]);
-add('food', 'chili', 'Chilli', 'pepper hot spicy', [
-  fill('M13 13C22 11 33 14 37 24C40 32 38 40 33 45C33 39 30 34 25 31C18 27 11 24 10 18C9.6 15.5 10.5 13.6 13 13Z'), cut('M21 17.5C27 18.5 31 22 32.5 28', 2.6),
-  line('M13 12.5C13 9 11 6 7.5 4.5', 3.8),
+add('animals', 'mouse', 'Mouse', 'animal pet rat cheese face', [
+  body(...pair(circle(37, 14, 8.5))), fine(both(arc(37, 14, 4.6, 200, 60))), body(twin([24, 13], [33, 17], [38, 28], [32, 38], [24, 43])), fill(both(circle(17, 27.5, 2.3))), black(oval(24, 38, 2, 1.4)), fine(both('M30.5 34.5L41 33M30 37.5L40 40')),
 ]);
-add('food', 'tomato', 'Tomato', 'vegetable salad sauce', [fill(oval(24, 28, 18.5, 15.5)), white(star(24, 16.5, 5, 10, 3.6)), line('M24 15V8', 3.6)]);
+add('animals', 'pig', 'Pig', 'animal farm piggy luck face', [
+  body(...pair(soft([32, 11, 1], [43, 5.5, 1], [43, 17], [38, 20]))), body(twin([24, 8.5], [36, 12], [43, 25], [36, 39], [24, 42.5])), body(oval(24, 30, 8.6, 6)), fill(both(oval(21, 30, 1.6, 2.4)), both(circle(14.5, 21.5, 2.3))),
+]);
+add('animals', 'frog', 'Frog', 'animal pond green prince face', [
+  body(...pair(circle(34.5, 13, 7))), body(twin([24, 14.5], [37, 17.5], [45, 29], [37, 40], [24, 42])), white(both(circle(34.5, 14, 5.4))), fill(both(circle(34.5, 13, 3.2))), white(both(circle(35.5, 11.8, 1))),
+  line('M10 28Q24 40 38 28', 2.6), fill(both(circle(21.8, 23.5, 1.1))),
+]);
+add('animals', 'koala', 'Koala', 'animal bear australia face', [
+  body(...pair(circle(38, 16, 8))), fill(both(circle(38, 17, 4.2))), body(twin([24, 8.5], [34, 12], [39, 25], [34, 38], [24, 42])), black(oval(24, 27, 3, 5)), glint('M22.8 24.5V26.5', 1.6), fill(both(circle(15, 23, 2.2))), fine(arc(24, 33.5, 4, 25, 155)),
+]);
+add('animals', 'monkey', 'Monkey', 'animal ape jungle zoo face', [
+  body(...pair(circle(41, 24, 5))), black(twin([24, 6.5], [35, 10], [40, 23], [35, 37], [24, 42])), white(twin([24, 17.5], [30, 14], [35.5, 20], [33, 27], [35.5, 33.5], [24, 40.5])), fill(both(circle(18.5, 22.5, 2.2)), both(circle(22.6, 29, 0.9))), line(arc(24, 28.5, 7, 30, 150), 2.4),
+]);
+add('animals', 'lion', 'Lion', 'animal king zoo cat face', [
+  black(around(24, 24, 11, 15.5, (x, y) => circle(x, y, 4.6))), fill(circle(24, 24, 17)), white(circle(24, 25, 13.5)), white(both(circle(33.5, 14.5, 2.2))), fill(both(circle(18.5, 23, 2)), round(1, [20.8, 27], [27.2, 27], [24, 30.6])),
+  fine('M24 30V32M19.5 32Q21.8 35.4 24 32Q26.2 35.4 28.5 32'),
+]);
+add('animals', 'elephant', 'Elephant', 'animal zoo africa trunk', [
+  body(...pair(soft([31, 13], [40, 8.5], [46, 18], [43, 31], [34, 32]))), body('M24 8C32 8 36 14 36 21C36 27 33 30 29.5 32V38C29.5 45 19 45.5 17.5 39.5C17 36.5 21.5 35.5 22 38.5C22.6 40 24.6 40 24.6 38V33.5C17 33.5 12 28 12 21C12 14 16 8 24 8Z'),
+  fill(circle(18, 21, 2.1), circle(30, 21, 2.1)), fine('M25.5 28H29M25.5 31.6H28.5'), fine(both('M39.5 14.5Q42 19 40.5 26')),
+]);
+add('animals', 'cow', 'Cow', 'animal farm milk face', [
+  body(...pair(soft([35, 17, 1], [45.5, 13, 1], [44, 21], [37, 23]))), body(...pair(soft([30, 9, 1], [36, 9], [38, 2, 1], [40.5, 10], [34, 14, 1]))), body(twin([24, 9], [34, 12], [36, 22], [34, 32], [24, 34])), fill(soft([25.5, 11], [32.5, 13], [34.3, 22], [29, 25], [25, 18])),
+  body(oval(24, 35, 13, 8.5)), fill(both(oval(18.8, 33.5, 1.7, 2.2)), circle(17.5, 21, 2.2)), white(circle(30.4, 20.6, 2.2)), fill(circle(30.4, 20.8, 1.1)), fine(arc(24, 35, 4.4, 30, 150)),
+]);
+add('animals', 'sheep', 'Sheep', 'animal farm lamb wool easter', [
+  line('M18 38V44M31 38V44', 3.6), puff([19, 18, 6], [27, 14.5, 6], [35, 17, 6], [40.5, 24, 5.5], [38, 32, 6], [30, 35, 6], [21, 34, 6], [17, 26, 6], [28, 25, 10]), black(soft([5.5, 21], [11, 16.5], [16.5, 20], [16, 29], [10.5, 33.5], [6, 28])),
+  body(soft([15.5, 18.5, 1], [21, 16.5], [21.5, 21.5])), white(circle(8.8, 23.5, 1.5), circle(13.4, 23.5, 1.5)), fine('M25 23.5Q28 19.5 31 23.5M29 31.5Q32 27.5 35 31.5'),
+]);
+add('animals', 'penguin', 'Penguin', 'animal bird ice winter cold', [
+  black(...pair(soft([14, 43, 1], [17, 40], [22, 43, 1]))), black(twin([24, 5.5], [32, 9], [35, 20], [42, 32], [37, 32], [33, 41], [24, 43])), white(twin([24, 16], [28.5, 12], [32, 17], [31, 25], [32.5, 34], [24, 41])),
+  fill(both(circle(19.5, 18, 1.9))), black(round(0.5, [22.2, 22], [25.8, 22], [24, 24.2])),
+]);
+add('animals', 'owl', 'Owl', 'animal bird night wise forest', [
+  line('M19 43V45.5M29 43V45.5'), body(twin([24, 9.5], [32, 9, 1], [38.5, 4, 1], [40, 16], [40, 32], [33, 42], [24, 43.5])), fill(...pair(soft([40, 22, 1], [40, 33], [34, 41, 1], [34, 30]))), body(...pair(circle(16.5, 18.5, 6.5))), fill(both(circle(17.5, 18.5, 3.2))), white(both(circle(18.4, 17.3, 1.1))),
+  black(round(0.6, [22.4, 23.5], [25.6, 23.5], [24, 27])), fine('M18.5 31Q20.3 33.4 22.2 31M25.8 31Q27.7 33.4 29.5 31M22.1 36Q24 38.4 25.9 36'),
+]);
+add('animals', 'chick', 'Chick', 'animal bird baby chicken easter', [
+  fine('M19 41V45.5H15.5M29 41V45.5H32.5', 2.4), body(twin([24, 10], [36, 14], [41, 27], [35, 39], [24, 42])), fine('M24 10Q23 6 19.5 4.5M24 10Q26 6 29 5.5', 2.6), fill(both(circle(16.5, 22, 2.2))), black(round(1, [21.5, 25], [26.5, 25], [24, 28.4])), fine(both('M41 26Q34 27 32.5 33')),
+]);
+add('animals', 'bird', 'Bird', 'tweet spring animal robin', [
+  fine('M23 39V45M29 39V45', 2.4), body(soft([5, 16.5, 1], [10.5, 14], [18, 8], [26, 12], [29, 20], [45, 19.5, 1], [38, 32], [27, 40], [15, 36], [11, 23])), black(soft([20, 22], [30, 23], [39, 24.5, 1], [31, 32], [22, 31])), glint('M24 26.5Q28 28.5 32 26.8', 2),
+  fill(circle(16.8, 16, 2)), fine('M11 20.5L5.5 17'),
+]);
+add('animals', 'hedgehog', 'Hedgehog', 'animal autumn forest garden spikes', [
+  black(round(1.5, [12, 36], [11, 28], [7.5, 23], [13.5, 22], [12.5, 14.5], [19, 17.5], [21.5, 9.5], [26, 15.5], [32, 9.5], [33.5, 17], [40.5, 15], [38.5, 22], [45.5, 24.5], [41, 30], [45, 37], [36, 39], [16, 39])),
+  body(soft([17, 24], [22, 30], [23, 39.5], [13, 40], [4, 36.5], [10, 31])), fill(circle(14, 31.5, 1.9)), fill(circle(4.5, 36, 2.5)), line('M16 41V43M34 40V43', 3.6), glint('M29 22L30 25M35.5 25L35.5 28M28 30L29 33M35 33.5L34.5 36', 2),
+]);
+add('animals', 'turtle', 'Turtle', 'animal tortoise slow sea', [
+  body(soft([35, 26], [40, 19], [46, 23], [43.5, 31], [36, 34])), body(box(8, 32, 8, 8.5, 3), box(26, 32, 8, 8.5, 3)), line('M4 34L7.5 32.5'), body('M4.5 33C4.5 19 12 11 21 11C30 11 37.5 19 37.5 33Z'), fine('M15 33L13 26L17 19.5H25L29 26L27 33M13 26L6.5 24.5M29 26L35.5 24.5M17 19.5L14 14M25 19.5L28 14'), fill(poly([16.6, 21], [25.4, 21], [27.6, 26.2], [26, 31.6], [16, 31.6], [14.4, 26.2])),
+  fill(circle(41, 24, 1.6)),
+]);
+add('animals', 'snail', 'Snail', 'animal slow garden shell', [
+  line('M38.5 24L36.5 15.5M42 24.5L45 17', 2.4), fill(circle(36.3, 14.5, 2.3), circle(45.2, 16, 2.3)), body(soft([3, 41, 1], [12, 34], [30, 35], [34, 25], [42, 23], [46, 29], [40, 40], [32, 41.5])), body(circle(19.5, 24, 14)), line(curve([19.5, 24], [22, 21], [24.5, 25], [20, 30], [13.5, 26], [15, 17.5], [23, 15], [30, 21]), 2.6), fill(circle(41.3, 29, 1.6)),
+]);
+add('animals', 'whale', 'Whale', 'animal sea ocean water fish', [
+  body(soft([4, 27], [14, 18], [28, 20], [36, 25], [40, 17, 1], [33.5, 11, 1], [40.5, 11.5], [46, 7, 1], [46, 17], [44.5, 32], [34, 41], [15, 41], [6, 36])), fine('M7 37Q16 31.5 27 33.5Q32 34.5 37 39M14 40Q15 36 16.5 33.6M22.5 40.5Q23 36.5 23.5 33.6'), fill(circle(12.5, 27.5, 2)), fine('M16.5 14V9M16.5 9Q16 5 12 5.5M16.5 9Q17 5 21 5.5', 2.4),
+]);
+add('animals', 'fish', 'Fish', 'sea water pet aquarium', [
+  body(soft([33, 24], [45, 12, 1], [42.5, 24], [45, 37, 1], [33, 26])), body(soft([17, 14, 1], [24, 7], [30, 15, 1])), body(soft([3, 25], [14, 13.5], [27, 15], [36, 25], [27, 35.5], [14, 36.5])), line('M17.5 16.5Q22 25 17.5 33.5', 2.4), fill(circle(10.8, 22.5, 2.2)), fine('M24 21.5Q27 24 24 26.5M29.5 21.5Q32.5 24 29.5 26.5'), fill(soft([20, 36, 1], [27, 35.5, 1], [25, 42])),
+]);
+add('animals', 'octopus', 'Octopus', 'animal sea ocean squid', [
+  body('M24 4.5C34 4.5 39 12 39 20C39 27 37 29 38 33C39 36.5 42.5 36 44 33.5C47 39 40 44.5 35 41C33 39.5 32 39.5 31 41C28 45.5 25.5 44.5 24 41.5C22.5 44.5 20 45.5 17 41C16 39.5 15 39.5 13 41C8 44.5 1 39 4 33.5C5.5 36 9 36.5 10 33C11 29 9 27 9 20C9 12 14 4.5 24 4.5Z'),
+  face(24, 21.5, 7.5, 'white', 1.2), fill(circle(17, 11.5, 1.4), circle(22, 9.5, 1), circle(29.5, 12, 1.2)),
+]);
+add('animals', 'crab', 'Crab', 'animal sea beach claws', [
+  line(both('M38 33L44.5 35.5M37 36.5L42 41')), line(both('M37 25Q42 23 41 17')), body(...pair(soft([39, 17], [34, 12], [36, 5], [39.5, 10, 1], [43.5, 4.5], [46, 12]))), line(both('M29 21V16.5'), 2.6), fill(both(circle(29, 14.8, 2.6))), body(twin([24, 21], [37, 22], [40, 30], [33, 39], [24, 40])), line(arc(24, 27, 6, 25, 155), 2.4),
+]);
+add('animals', 'bee', 'Bee', 'insect honey buzz garden', [
+  body(place(ROUND, 22, 12, [6, 9.5], -22), place(ROUND, 32, 12.5, [5.5, 8.5], 28)), body(soft([4, 28], [12, 20], [26, 18.5], [39, 24], [45, 31, 1], [36, 38.5], [22, 41], [9, 38])), fill('M19.5 18.6L25.5 18.4Q30 29 26 40.8L20.5 41Q24.5 29 19.5 18.6Z', 'M32 20L36.8 22.5Q39 30 36 38.6L32 40Q36 30 32 20Z'), fill(circle(10.5, 28, 2.2)), fine(arc(13.5, 30.5, 3, 30, 130)), fine('M9.5 21Q8 16 4 16M13 19.5Q13 14 9.5 11.5', 2.2),
+]);
+add('animals', 'ladybug', 'Ladybird', 'ladybug insect luck garden beetle', [
+  fine('M20 8Q18.5 3.5 14.5 3.5M28 8Q29.5 3.5 33.5 3.5', 2.4), line(both('M40 22L45 19M41.5 30H46M39 38L43.5 41'), 2.6), black(circle(24, 13, 7)), body(circle(24, 27.5, 16.5)), fill('M9 19.5C13 12.5 18 11 24 11C30 11 35 12.5 39 19.5Q24 26 9 19.5Z'), fine('M24 21V43', 2.4), fill(both(circle(15.5, 27.5, 3.2)), both(circle(18, 36.5, 2.8)), both(circle(10.8, 34, 1.6))), white(both(circle(18.5, 16, 1.9))),
+]);
+add('animals', 'butterfly', 'Butterfly', 'insect wings spring garden', [
+  body(...pair(soft([25, 22, 1], [33, 8], [44, 7.5], [44.5, 19], [36, 27], [26, 27, 1]))), body(...pair(soft([25, 27, 1], [36, 27.5], [40.5, 35], [35, 42], [28, 37]))), fill(...pair(soft([32, 19], [37, 12.5], [40.5, 13], [39.5, 19], [34, 22.5])), both(circle(33.8, 34, 2.8))), black(round(1.4, [24, 14.5], [25.2, 26], [24, 39], [22.8, 26])), fine(both('M24.5 14Q26 7 30.5 4'), 2.2),
+]);
+add('animals', 'dinosaur', 'Dinosaur', 'dino animal kids monster', [
+  black(round(1, [10, 30], [6, 24], [13, 23], [11.5, 16.5], [18.5, 18], [19.5, 11], [25, 15.5])), body(soft([3, 41, 1], [12, 28], [23, 21], [25, 9], [34, 4.5], [43, 8], [44.5, 15], [36, 18.5], [34, 28], [32, 34], [32.5, 43, 1], [25, 43, 1], [24, 38], [17, 38.5], [16.5, 43, 1], [9.5, 43, 1], [9.5, 38])), fill(circle(34, 10, 2)), fine('M44 14.5L38 14M34 24L39 25.5M33 28L37 30'), fill(circle(24, 27, 1.4), circle(19, 31, 1.4), circle(27, 32, 1.4)),
+]);
+add('animals', 'paw', 'Paw', 'pet dog cat animal print', [
+  black(twin([24, 23.5], [32, 28], [37, 36], [32.5, 41], [24, 39.5]), ...pair(place(ROUND, 40, 23, [2.8, 4.4], 25)), ...pair(place(ROUND, 30, 12.5, [3.2, 5], 8))),
+]);
+add('animals', 'bone', 'Bone', 'dog pet treat food', [body(place(`${curve([-11, -4.5, 1], [-13, -9.5], [-18, -9], [-19.5, -4], [-17.5, 0, 1], [-19.5, 4], [-18, 9], [-13, 9.5], [-11, 4.5, 1], [11, 4.5, 1], [13, 9.5], [18, 9], [19.5, 4], [17.5, 0, 1], [19.5, -4], [18, -9], [13, -9.5], [11, -4.5, 1])}z`, 24, 24, 1, -35)), fine('M17 26L24 21')]);
+add('food', 'bread', 'Bread', 'loaf bakery baked', [
+  body(soft([5, 27], [9, 17], [24, 12.5], [39, 17], [43, 27], [40, 36], [24, 38], [8, 36])), line('M15 17.5L18.5 24M23 15.5L26 23M31.5 16L34 23', 2.6), fine('M9 32Q24 35.5 39 32'),
+]);
+add('food', 'toast', 'Toast', 'bread slice breakfast sandwich', [body('M9 21C3 18 5 8 13 8H35C43 8 45 18 39 21V38Q39 41 36 41H12Q9 41 9 38Z'), fine('M14 20C10.5 18 11 13 15 13H33C37 13 37.5 18 34 20V36H14Z'), black(round(1.5, [19.5, 21], [27, 19], [29, 26.5], [21.5, 28.5])), glint('M22.5 22.5L25.5 21.7', 1.8)]);
 add('food', 'wheat', 'Wheat', 'grain cereal flour bread gluten', [
-  line('M24 46V16', 3), fill(...[38, 29.5, 21].flatMap((y) => [place(LEAF, 24, y, 11.5, -128), place(LEAF, 24, y, 11.5, -52)]), place(LEAF, 24, 14.5, 12, -90)),
+  line('M24 45V15', 2.6), body(...[36, 27.5, 19].flatMap((y) => pair(place(LEAF, 24.5, y, 13.5, -48)))), body(place(LEAF, 24, 16, 13, -90)), fine(both('M27 33L30 29.6M27 24.5L30 21.1M27 16L30 12.6')),
 ]);
-add('food', 'bread', 'Bread', 'loaf bakery baked toast', [
-  fill('M6 20C6 13 11 10 17 10H31C37 10 42 13 42 20C42 23 40 25 38 26V38C38 40 37 41 35 41H13C11 41 10 40 10 38V26C8 25 6 23 6 20Z'), cut('M16.5 15L19.5 21M23 15L26 21M29.5 15L32.5 21', 2.8),
+add('food', 'croissant', 'Croissant', 'breakfast bakery french pastry', [body(soft([4, 34, 1], [7, 21], [16, 11.5], [30, 10.5], [41, 19], [44, 33, 1], [38, 34], [33, 28], [24, 25], [16, 28], [11, 34])), fine('M11.5 16L16.5 28M20 10.5L21 25M31 11L28 25.5M39.5 17.5L33.5 28'), fine('M8 28.5L11 31M40 28.5L37.5 31')]);
+add('food', 'pretzel', 'Pretzel', 'bakery bread salt beer', [
+  line('M24 24C16 38 4 34 5 21C6 10 19 8 24 20C29 8 42 10 43 21C44 34 32 38 24 24', 7.5), glint('M24 24C16 38 4 34 5 21C6 10 19 8 24 20C29 8 42 10 43 21C44 34 32 38 24 24', 2.6), line('M23 22C18 31 14 35 11.5 38.5M25 22C30 31 34 35 36.5 38.5', 7.5), glint('M22 24C18 31 14 35 11.5 38.5M26 24C30 31 34 35 36.5 38.5', 2.6),
 ]);
 add('food', 'cheese', 'Cheese', 'dairy wedge', [
-  line('M5 29L31 10C38 11 43 16 44 23V40H5Z'), line('M5 29H44', 3), fill(circle(15, 35, 2.6), circle(27, 34.5, 3.2), circle(37.5, 35.5, 2.2), circle(31, 20.5, 2.6)),
+  body(round(2, [4, 26], [30, 9], [44, 20], [44, 40], [4, 40])), line('M4.5 26H43.5', 2.4), white(circle(44.5, 30, 3.6)), line(arc(44.5, 30, 3.6, 95, 265), 2.4), fine(oval(29.5, 19.5, 3.4, 2.2)), fill(circle(13, 33.5, 2.8), circle(24.5, 35, 2), circle(32, 31.5, 2.4)),
 ]);
-add('food', 'egg', 'Fried egg', 'breakfast eggs', [
-  line('M24 6C32 5 36 11 41 15C46 19 44 28 40 32C36 36 36 43 27 43C20 43 17 38 11 37C4 36 3 27 6 21C9 15 14 7 24 6Z'), fill(circle(24, 24, 8.5)), cut(arc(24, 24, 4.6, 195, 255), 2.4),
-]);
+add('food', 'egg', 'Fried egg', 'breakfast eggs', [body(soft([15, 9], [27, 7], [35, 13], [43, 20], [42, 31], [34, 36], [28, 42], [17, 40], [7, 34], [5, 22])), black(circle(24, 23.5, 7.5)), glint(arc(24, 23.5, 5, 190, 260))]);
+add('food', 'egg-half', 'Boiled egg', 'breakfast easter eggs half', [body(twin([24, 5], [34, 12], [39.5, 28], [34, 39.5], [24, 43])), black(circle(24, 28, 7)), glint(arc(24, 28, 4.4, 190, 260)), fine('M14.5 20Q16.5 13.5 21 10.5')]);
 add('food', 'drumstick', 'Drumstick', 'chicken meat poultry', [
-  fill(place(ROUND, 19, 19, [12, 15.5], -42), circle(41, 37, 3.8), circle(37, 41.5, 3.8)), line('M28 30L38 39.5', 5.5),
+  line('M29 29L38 38', 8), black(circle(41, 36.5, 3), circle(36.5, 41, 3)), glint('M30 30L38 38M41 36.5L36.5 41', 3.2), body(soft([5, 17], [12, 6.5], [25, 7], [33, 17], [32, 31], [28, 33.5], [15, 30])), fine('M11.5 17Q12.5 12 17.5 11.5'), fill(circle(23, 17, 1.2), circle(26.5, 22, 1.2), circle(20, 23, 1.2)),
 ]);
-add('food', 'pizza', 'Pizza', 'slice italian', [line('M24 43L8 13C18 7.5 30 7.5 40 13Z'), fill(circle(19, 19, 3.2), circle(29, 20, 3.2), circle(24, 29, 3))]);
+add('food', 'steak', 'Steak', 'meat beef barbecue grill', [body(soft([6, 24], [10, 12], [22, 8], [31, 14], [41, 20], [43, 31], [35, 40], [24, 35], [13, 34])), fine(soft([11, 23.5], [14, 16], [22, 13], [28, 18.5], [37, 24], [38, 31], [33.5, 34.5], [25, 30], [15, 29])), body(oval(20, 20.5, 3.6, 2.8)), fine('M26 25.5L30 28M31 26L34.5 28.5')]);
+add('food', 'sausage', 'Sausage', 'meat hot dog barbecue grill', [body(place(box(-18, -6, 36, 12, 6), 24, 24, 1, -35)), line('M7 40L4.5 41M41 8L43.5 7', 2.6), fine('M15 25L20.5 31.5M21.5 20L27.5 27M28 15.5L34 22.5')]);
+add('food', 'fish-dish', 'Fish bone', 'seafood fish leftovers bin cat', [body(soft([12, 14, 1], [4, 24], [12, 34, 1], [16, 24])), fill(circle(9.8, 22, 1.4)), line('M16 24H38'), line('M21 17V31M27 18.5V29.5M33 20V28', 2.6), body(round(1, [37, 24], [45, 15.5], [43, 24], [45, 32.5]))]);
+add('food', 'shrimp', 'Shrimp', 'prawn seafood', [body(soft([41, 11], [28, 7.5], [13, 13], [6, 25], [11, 37], [22, 42], [25, 36, 1], [18, 31], [18.5, 24], [27, 20.5], [38, 19.5])), body(round(1, [22, 41], [31, 34.5], [31.5, 40], [28.5, 44.5])), fine('M15.5 12L20.5 22.5M8 20L17.5 26.5M7.5 31.5L18 30.5'), fill(circle(33.5, 13, 1.8)), fine('M41 11Q46 6 45.5 3M40.5 18Q46 19 46 24M29 21.5L28.5 25.5M24 22.5L22.5 26.5')]);
+add('food', 'pizza', 'Pizza', 'slice italian', [
+  body(round(2, [24, 45], [7, 14], [41, 14])), body(soft([4.5, 12], [24, 5.5], [43.5, 12], [41, 17], [24, 12.5], [7, 17])), black(circle(18, 21, 2), circle(30, 22, 2), circle(24, 32, 1.8)), fine('M23 18.5L25.5 17.5M22 26L20 28'),
+]);
 add('food', 'burger', 'Burger', 'sandwich fast food', [
-  fill('M6 20C6 11.5 14 6.5 24 6.5C34 6.5 42 11.5 42 20Z', box(5, 28.5, 38, 6.5, 3.2), 'M6 38.5H42V40C42 42.5 40 44.5 37.5 44.5H10.5C8 44.5 6 42.5 6 40Z'),
-  line('M6 24Q10.5 27 15 24Q19.5 27 24 24Q28.5 27 33 24Q37.5 27 42 24', 2.8),
+  body('M5.5 21C5.5 11 14 6 24 6C34 6 42.5 11 42.5 21Z'), body('M6 35H42V37C42 41 39.5 42.5 36 42.5H12C8.5 42.5 6 41 6 37Z'), black(box(6, 28.5, 36, 3.5, 1.7)), line('M5 24.5Q9.8 28.5 14.5 24.5Q19.3 28.5 24 24.5Q28.8 28.5 33.5 24.5Q38.3 28.5 43 24.5', 2.4), fine('M16 13.5L18.5 12M24 11.5L26.5 12.5M32 15L33.5 17M21 17L23.5 16.5'),
 ]);
-add('food', 'cupcake', 'Cupcake', 'muffin cake bake sweet', [
-  fill('M8 26C8 21 12 19 15 19C15 14 19 11 24 11C29 11 33 14 33 19C36 19 40 21 40 26Z', circle(24, 7, 3.6)), line('M11 30L15 44H33L37 30Z'), line('M20.5 31L21.3 43M27.5 31L26.7 43', 2.6),
+add('food', 'fries', 'Chips', 'french fries fast food potato', [
+  body(place(box(-2.5, -9, 5, 20), 12, 17, 1, -9), place(box(-2.5, -9, 5, 20), 36, 17, 1, 9), box(15.5, 6, 5, 20), box(27.5, 8, 5, 20), box(21.5, 3.5, 5.5, 22)), body(round(1.5, [7.5, 21], [15, 21], [24, 27], [33, 21], [40.5, 21], [37, 44], [11, 44])), fill(place(HEART, 24, 35, 4)),
 ]);
-add('food', 'cake', 'Cake', 'birthday candle party bake', [
-  fill(box(7, 26, 34, 18, 3), place(DROP, 24, 8.5, 4.4)), cut('M7 33Q11.25 37.5 15.5 33Q19.75 37.5 24 33Q28.25 37.5 32.5 33Q36.75 37.5 41 33', 2.8), line('M24 26V16'),
+add('food', 'hot-dog', 'Hot dog', 'sausage fast food bun', [body(soft([6, 21], [16, 13], [32, 13], [42, 21], [36, 26], [12, 26])), body(box(2.5, 19, 43, 10, 5)), line('M8 24Q11.5 20.5 15 24Q18.5 27.5 22 24Q25.5 20.5 29 24Q32.5 27.5 36 24Q38 22 40 23', 2.4), body('M5 28H43C44 35 39 38 34 38H14C9 38 4 35 5 28Z')]);
+add('food', 'taco', 'Taco', 'mexican wrap fast food', [body(soft([9, 24], [10, 17], [15, 14], [18, 8.5], [24, 9], [29, 6], [34, 10], [39, 11], [41, 17], [45.5, 21], [43, 27], [45, 33], [40, 36])), black(circle(24, 13.5, 2), circle(37, 19, 2), circle(41, 29, 1.4)), body('M3.5 39C3.5 26 11 17.5 21 17.5C31 17.5 38.5 26 38.5 39Z'), fill(circle(14, 28, 1.3), circle(21, 24, 1.3), circle(25, 31, 1.3), circle(17.5, 34, 1.3), circle(31.5, 28.5, 1.3), circle(9.5, 33.5, 1.3), circle(31.5, 35, 1.3))]);
+add('food', 'sandwich', 'Sandwich', 'bread lunch snack', [body(round(2.5, [4, 20], [24, 6], [44, 20])), body(round(2, [5, 35], [43, 35], [43, 42], [5, 42])), black(box(6, 29.5, 36, 2, 1)), line('M4.5 24Q9.4 28.5 14.3 24Q19.2 28.5 24 24Q28.8 28.5 33.7 24Q38.6 28.5 43.5 24', 2.6), fine('M20 13.5L22 12.5M27 14L28.5 15.5M15.5 16.5L17 16')]);
+add('food', 'sushi', 'Sushi', 'japanese rice fish roll', [body('M4.5 23V33C4.5 38.5 23.5 38.5 23.5 33V23Z'), fill('M4.5 24V33C4.5 38.5 23.5 38.5 23.5 33V24Z'), body(oval(14, 23, 9.5, 5.5)), fill(oval(14, 23, 3.8, 2.2)), body(box(25.5, 26, 19, 11, 5)), body(soft([25, 27], [27, 18], [37, 15.5], [45.5, 20], [45.5, 28], [36, 26])), fine('M30.5 17.5Q32 21 30.5 25.8M36 16Q38 20.5 36.8 25.6M41 17.5Q43 21.5 42 26'), line('M9 9L41 6M10 13.5L41.5 10', 2)]);
+add('food', 'noodles', 'Noodles', 'ramen soup bowl asian pasta', [line('M44 4L25 24M46 9L30 24', 2.2), fine('M10 25Q10 15 14 15Q18 15 18 25M16 25Q16 11.5 20.5 11.5Q25 11.5 25 25'), body('M4 24H44C44 34 38 40 32 41.5V44H16V41.5C10 40 4 34 4 24Z'), fine('M10 31Q12 28.5 14 31Q16 33.5 18 31Q20 28.5 22 31Q24 33.5 26 31Q28 28.5 30 31Q32 33.5 34 31Q36 28.5 38 31')]);
+add('food', 'rice', 'Rice bowl', 'asian meal dinner', [body('M9 24C8 17 13 13.5 17 14C19 8 29 8 31 14C35 13.5 40 17 39 24Z'), fine('M15.5 19L17.5 18M23 13L25 14M30.5 19.5L32.5 18.5M23 19.5L24.5 18.5'), body('M4 23H44C44 34 38 40 32 41.5V44H16V41.5C10 40 4 34 4 23Z'), fill(circle(24, 32, 4.5)), white(circle(24, 32, 1.8))]);
+add('food', 'soup', 'Soup', 'bowl hot meal lunch stew', [body('M4 23H44C44 34 38 40 32 41.5V44H16V41.5C10 40 4 34 4 23Z'), fine('M9 28.5H39', 2.2), line('M16 17C13.5 14 18.5 11 16 7M24 17C21.5 14 26.5 11 24 7M32 17C29.5 14 34.5 11 32 7', 2.4)]);
+add('food', 'salad', 'Salad', 'bowl vegetable healthy lunch green', [body('M7 24C4.5 18 9 13.5 13 14.5C14 8 22 6.5 25 10C28.5 6 36 8.5 36 14C41 14 43.5 19 41 24Z'), body(circle(25, 17.5, 5)), fine('M25 14.5V20.5M22.4 16L27.6 19M27.6 16L22.4 19', 1.8), fine('M12 19.5Q15 16 17.5 18M33 18Q35.5 16 37.5 19.5'), body('M4 23H44C44 34 38 40 32 41.5V44H16V41.5C10 40 4 34 4 23Z'), fine('M9 29Q24 34 39 29')]);
+add('food', 'spaghetti', 'Pasta', 'spaghetti noodles italian meatballs', [body('M6 34C6 22 14 15 24 15C34 15 42 22 42 34Z'), fine('M10 32Q12 21 24 20Q34 20 38 31M15 32Q16 25 23 25Q30 25 30 32M20 32Q21 29 24 29.5M33 32Q34 27 30 24M9 28Q15 30 17 24'), black(circle(19, 14, 4), circle(29, 13, 4.2), circle(24.5, 7.5, 3.6)), glint(arc(19, 14, 2.4, 190, 270) + arc(29, 13, 2.6, 190, 270) + arc(24.5, 7.5, 2.2, 190, 270), 1.6), body('M2.5 34H45.5C43.5 40 38 42.5 33 42.5H15C10 42.5 4.5 40 2.5 34Z')]);
+add('food', 'nuts', 'Nuts', 'peanut nut allergy snack almond', [body(place(soft([0, -20], [8, -15], [7, -4], [6, 1], [9.5, 9], [6, 17.5], [0, 19.5], [-6, 17.5], [-9.5, 9], [-6, 1], [-7, -4], [-8, -15]), 17, 23, 1, 14)), fine('M18 8L23 9.5M17 13L22.5 14.5M10 28.5L16.5 30.5M9 33.5L15.5 35.5M18.5 29L21.5 30'), body(soft([28, 33], [34, 25], [44.5, 23.5, 1], [44, 34], [36.5, 42], [29, 41])), fine('M32.5 37.5L40 29M36 39L42 32')]);
+add('food', 'bacon', 'Bacon', 'meat breakfast', [body(...[-7, 8].map((x) => place(`${curve([-5, -19, 1], [-2, -10], [-7, 0], [-2, 10], [-5, 19, 1])}L5 19${curve([5, 19, 1], [8, 10], [3, 0], [8, -10], [5, -19, 1]).replace('M5 19', '')}Z`, 24 + x * 1.35, 24, 1, 0))), line([-7, 8].map((x) => place(curve([0, -18], [3, -10], [-2, 0], [3, 10], [0, 18]), 24 + x * 1.35, 24)).join(''), 3.4)]);
+add('fruit', 'apple', 'Apple', 'fruit orchard healthy', [
+  body(twin([24, 16.5, 1], [32, 12.5], [41, 18], [41, 30], [33, 42.5], [24, 41.5])), line('M24 16.5C24 12 23 8.5 20.5 5.5', 2.8), black(place(LEAF, 26, 11, 11, -28)), fine('M12.8 28.5Q11 22 15 18.8'), glint('M28.5 9.7L32 7.8', 1.6),
 ]);
-add('food', 'cookie', 'Cookie', 'biscuit bake sweet', [
-  line(circle(24, 24, 20)), fill(circle(16, 17, 2.9), circle(28, 14, 2.9), circle(33.5, 25, 2.9), circle(20.5, 27, 2.9), circle(28.5, 34.5, 2.9), circle(14.5, 34, 2.9)),
+add('fruit', 'pear', 'Pear', 'fruit orchard', [
+  body(twin([24, 9.5], [30.5, 13.5], [32.5, 22], [39, 32], [34, 42], [24, 44])), line('M24 9.5C24 7 23.5 5 22 3', 2.8), black(place(LEAF, 26, 7, 11, -12)), fine('M14.5 35Q13 31 16.5 26.5'), fill(circle(30, 34, 1), circle(26, 38.5, 1), circle(32, 38, 1)),
 ]);
-add('food', 'candy', 'Sweet', 'candy bonbon sugar treat', [fill(circle(24, 24, 10.5), both('M14.5 24L3.5 14L7 24L3.5 34Z')), cut(arc(24, 24, 6, 200, 255), 2.6)]);
-add('food', 'ice-cream', 'Ice cream', 'cone dessert summer frozen', [
-  fill('M12 24L24 46L36 24Z'), cut('M17.5 30L27 39.5M30.5 30L21 39.5', 2.2), fill(circle(24, 16, 12.5)),
-  cut('M11.5 24.5Q15.6 28.5 19.7 24.5Q23.8 28.5 28 24.5Q32.2 28.5 36.5 24.5', 2.6), cut(arc(24, 16, 8, 200, 250), 2.6),
+add('fruit', 'cherry', 'Cherries', 'fruit berry sweet jam', [
+  line('M14.5 27C15 17 22 9 32 5.5M33.5 28C35.5 19 35 12 32 5.5', 2.6), body(place('M0 0C.25 -.5 .75 -.45 1 0C.75 .4 .25 .45 0 0Z', 31, 6, 15, 150)), fine('M29 7.2L21 11.2'), black(circle(13, 34.5, 8.2), circle(34, 36, 8.2)), glint(arc(13, 34.5, 5.4, 190, 260) + arc(34, 36, 5.4, 190, 260)),
 ]);
-add('food', 'lollipop', 'Lollipop', 'candy sweet sucker', [line(circle(24, 17, 13)), line(arc(24, 17, 6.5, 0, 270), 3), line('M24 30V46', 3.6)]);
+add('fruit', 'strawberry', 'Strawberry', 'fruit berry sweet jam summer', [
+  body(twin([24, 14], [35, 13], [41.5, 21], [36, 34], [24, 44.5])), line('M24 12Q24 7 27.5 4', 2.8), black(round(1, [24, 19], [20, 15.5], [12.5, 17.5], [15.5, 12.5], [12.5, 9], [19.5, 9.5], [24, 6.5], [28.5, 9.5], [35.5, 9], [32.5, 12.5], [35.5, 17.5], [28, 15.5])),
+  fill(...[[14, 24], [21, 24.5], [28, 24.5], [35, 23.5], [17.5, 31], [24.5, 32], [31.5, 30.5], [24, 39]].map(([x, y]) => place(DROP, x, y, 1.9))),
+]);
+add('fruit', 'raspberry', 'Raspberry', 'fruit berry sweet jam summer', [body(...[[24, 38.5], [18.5, 33.5], [29.5, 33.5], [13.5, 26.5], [24, 29.5], [34.5, 26.5], [18, 21], [30, 21]].map(([x, y]) => circle(x, y, 5.2))), black(round(1, [24, 20], [19.5, 16], [11, 17.5], [15, 12], [12.5, 7.5], [20, 9], [24, 4.5], [28, 9], [35.5, 7.5], [33, 12], [37, 17.5], [28.5, 16]))]);
+add('fruit', 'blueberry', 'Blueberries', 'fruit berry jam', [body(place(LEAF, 27, 14, 18, -20), place(LEAF, 21, 13, 17, 205)), black(circle(14, 24, 8), circle(33.5, 23, 8), circle(24.5, 36, 8)), white(...[[14, 23], [33.5, 22], [24.5, 35.5]].map(([x, y]) => star(x, y, 5, 4.2, 1.9))), glint(arc(14, 24, 7, 150, 190) + arc(33.5, 23, 7, 150, 190) + arc(24.5, 36, 7, 150, 190), 1.6)]);
+add('fruit', 'plum', 'Plum', 'fruit jam damson', [line('M25 12C25 8 26.5 6 29 4', 2.8), body(place(LEAF, 24, 9.5, 14, 195)), black(soft([25, 11.5], [36, 13], [42, 26], [35, 39.5], [23, 42.5], [11, 38], [6.5, 25], [13, 13.5])), glint('M25 12.5C32 20 33 31 26 41', 2.2), glint('M13 27Q12.5 21 16.5 17.5')]);
+add('fruit', 'peach', 'Peach', 'fruit apricot jam', [body(soft([26, 12.5, 1], [36, 12], [43, 22], [39, 36], [24, 43.5], [9, 36], [5, 23], [13, 12.5])), fine('M26 12.5C32 19 33 27 28.5 34', 2.2), line('M26 12.5Q26 8 28 5', 2.6), black(soft([27, 9, 1], [34, 3.5], [43, 5, 1], [37, 10.5])), fine('M11 27Q10 21 13.5 18')]);
+add('fruit', 'lemon', 'Lemon', 'citrus fruit sour juice', [
+  body(place('M-1 .05C-.8 -.1 -.72 -.66 0 -.66C.72 -.66 .8 -.1 1 0C.8 .1 .72 .66 0 .66C-.72 .66 -.8 .14 -1 .05Z', 23, 27, 20.5, -28)), black(place(LEAF, 37.5, 13, 13, 200)), fine('M13 28.5Q14.5 22 20 19.5'), fill(circle(24, 31, 1), circle(29, 27, 1), circle(19, 34.5, 1), circle(30, 32.5, 1)),
+]);
+const wedges = (x, y, r, count) => Array.from({ length: count }, (_, i) => {
+  const turn = (i * 360) / count;
+  const open = 180 / count - 4;
+  return round(r / 8, at(x, y, r * 0.26, turn), at(x, y, r, turn - open), at(x, y, r * 1.12, turn), at(x, y, r, turn + open));
+});
+add('fruit', 'citrus', 'Citrus slice', 'orange lemon lime juice fruit', [body(circle(24, 24, 20)), fill(...wedges(24, 24, 14.8, 8))]);
+add('fruit', 'orange', 'Orange', 'citrus fruit juice mandarin', [body(circle(21, 23, 15.5)), black(place(LEAF, 20, 9, 14, -20)), fill(circle(12, 21, 1), circle(16, 27, 1), circle(20, 20, 1), circle(14, 15.5, 1)), body(circle(33, 32, 12)), fill(...wedges(33, 32, 8.4, 7))]);
+add('fruit', 'grapes', 'Grapes', 'fruit wine vine bunch', [
+  line('M24 14V5', 2.8), body(soft([24, 9, 1], [29, 3.5], [39, 4], [38, 9], [41, 13.5], [31, 15])), fine('M27 9.5L35 9'), black(...[[12, 21], [24, 21], [36, 21], [18, 30.5], [30, 30.5], [24, 40]].map(([x, y]) => circle(x, y, 4))), glint([[12, 21], [24, 21], [36, 21], [18, 30.5], [30, 30.5], [24, 40]].map(([x, y]) => arc(x, y, 2.5, 190, 260)).join(''), 1.7),
+]);
+add('fruit', 'banana', 'Banana', 'fruit yellow', [body(soft([13, 6, 1], [18.5, 5, 1], [21, 18], [30, 28], [43, 31, 1], [44, 36, 1], [31, 41.5], [17, 35], [11, 21])), fine('M16.5 11Q17 25 26 32Q33 37 42.5 34'), fill(poly([12.4, 5.5], [18.6, 4.5], [19.2, 9], [12.6, 10]), poly([43, 30.5], [45, 36], [41, 37.2], [39.6, 31]))]);
+add('fruit', 'pineapple', 'Pineapple', 'fruit tropical ananas', [black(soft([24, 18], [15, 14], [10, 6, 1], [19, 9], [20, 2.5, 1], [24, 7, 1], [28, 2.5, 1], [29, 9], [38, 6, 1], [33, 14])), glint('M24 9V16M18.5 11.5L22 16M29.5 11.5L26 16', 1.6), body(twin([24, 17], [33, 20], [36.5, 31], [32, 42], [24, 44.5])), fine('M15 21.5L32.5 41M22 17.5L36 33.5M12 30L26 44M33 21.5L15.5 41M26 17.5L12 33.5M36 30L22 44', 1.7)]);
+add('fruit', 'melon', 'Watermelon', 'fruit summer slice', [body('M3.5 15H44.5C44.5 30 36 40 24 40C12 40 3.5 30 3.5 15Z'), fine('M8 15.5C8 27 15 35.4 24 35.4C33 35.4 40 27 40 15.5'), fill(...[[15.5, 21], [24, 21], [32.5, 21], [19.7, 28], [28.3, 28]].map(([x, y]) => place(DROP, x, y, 2.4)))]);
+add('fruit', 'kiwi', 'Kiwi', 'fruit slice green', [body(oval(24, 24, 20.5, 18.5)), fine(oval(24, 24, 16.4, 14.4), 1.8), fine(oval(24, 24, 4.6, 3.6)), fill(...Array.from({ length: 12 }, (_, i) => { const turn = i * 30 + 15; const [x, y] = at(0, 0, 1, turn); return place(DROP, 24 + x * 10, 24 + y * 8.6, 2.3, turn - 90); }))]);
+add('fruit', 'avocado', 'Avocado', 'fruit vegetable guacamole', [body(soft([33, 4.5], [41, 9], [40, 21], [36, 35], [23, 44], [9, 38], [6.5, 25], [15, 14.5], [25, 7])), fine(soft([32.5, 9], [36.5, 12], [35.5, 21], [32, 32.5], [22.5, 39.4], [12.8, 35], [11, 26], [18, 18.4], [26.5, 11.6])), black(circle(22, 28.5, 5.8)), glint(arc(22, 28.5, 3.8, 190, 260))]);
+add('fruit', 'coconut', 'Coconut', 'fruit tropical palm', [black(circle(19, 20, 14.5)), white(circle(15, 14.5, 1.7), circle(21, 12.5, 1.7), circle(19.5, 18, 1.7)), glint('M8.5 21L11.5 23M11 27L13.5 28.5'), black(circle(31, 31, 12.5)), white(circle(31, 31, 11)), body(circle(31, 31, 7.2)), glint(circle(31, 31, 10.5), 1)]);
+add('fruit', 'tomato', 'Tomato', 'vegetable salad sauce', [body(soft([24, 13.5], [36, 12.5], [44, 23], [40, 36], [24, 41.5], [8, 36], [4, 23], [12, 12.5])), black(round(0.8, [24, 23], [21, 17.5], [12, 19.5], [17.5, 13.5], [15, 8.5], [22, 11], [24, 5], [26, 11], [33, 8.5], [30.5, 13.5], [36, 19.5], [27, 17.5])), fine('M9.5 28Q8.5 22 11.5 19')]);
+add('fruit', 'carrot', 'Carrot', 'vegetable root garden', [
+  black(place(LEAF, 31, 16.5, 14.5, -86), place(LEAF, 31, 16.5, 16.5, -40), place(LEAF, 31, 16.5, 14.5, 6)), body(soft([31.5, 14.5], [35, 21], [29, 29.5], [5.5, 43, 1], [18.5, 19.5], [26, 13.5])), fine('M20 20.5L24.5 24M25.5 31L22 28M13.5 29.5L18 33M31.5 23.5L28.5 21.5'),
+]);
+add('fruit', 'chili', 'Chilli', 'pepper hot spicy', [
+  black(soft([14, 15], [23, 14.5], [34, 20], [39.5, 31], [37, 44, 1], [30, 35], [19, 30], [11, 24])), glint('M22 19.5Q31 23 34 31.5'), body(soft([9.5, 21.5], [8.5, 14.5], [13, 11], [18.5, 13], [19, 18.5, 1], [15.5, 18, 1], [14, 23, 1])), line('M11.5 12Q11.5 7 7 4.5', 3.4),
+]);
+add('fruit', 'pepper', 'Pepper', 'vegetable bell paprika', [body(soft([24, 14, 1], [32, 10.5], [42, 16], [40, 31], [34, 42], [28.5, 42.5], [24, 40.5, 1], [19.5, 42.5], [14, 42], [8, 31], [6, 16], [16, 10.5])), fine('M24 15Q19 25 24 39M31.5 15.5Q35.5 26 30.5 37M16.5 15.5Q12.5 26 17.5 37'), black(soft([17, 13], [21, 10], [22, 4.5, 1], [27, 4, 1], [27, 10], [31, 13], [24, 16]))]);
+add('fruit', 'corn', 'Corn', 'vegetable maize sweetcorn cob', [body(twin([24, 3.5], [31, 9], [33, 25], [30, 40], [24, 43])), fine('M19.5 7V38M24 4V40M28.5 7V38M16.5 12H31.5M15.5 17.5H32.5M15 23H33M15.5 28.5H32.5', 1.7), body(...pair(soft([24, 45, 1], [35, 40], [42, 20, 1], [30, 28], [25, 38]))), fine(both('M27.5 40Q35 34 38.5 26'))]);
+add('fruit', 'broccoli', 'Broccoli', 'vegetable green healthy', [body(round(3, [16, 24], [32, 24], [29, 34], [30, 44], [18, 44], [19, 34])), puff([12, 22, 6.5], [18, 13, 7], [30, 13, 7], [36, 22, 6.5], [28, 24, 6], [20, 24, 6], [24, 18, 7]), fine('M14 18.5Q16.5 15.5 19.5 17M27 13.5Q30.5 11.5 32.5 14.5M26 23Q29 20.5 32 23'), fine('M24 33V38')]);
+add('fruit', 'aubergine', 'Aubergine', 'eggplant vegetable', [black(soft([31, 13], [37, 20], [33, 33], [22, 43], [9, 40], [6.5, 28], [15, 20], [24, 15])), glint('M12 33.5Q11 27 17 24.5', 2.6), body(soft([23, 14.5, 1], [29, 8], [36, 7.5], [41, 13], [40.5, 21, 1], [35.5, 18.5, 1], [33.5, 23, 1], [30, 17.5, 1], [24.5, 19.5, 1])), line('M36.5 9.5Q37.5 5 43 4.5', 3.6)]);
+add('fruit', 'peas', 'Peas', 'vegetable pod green beans', [body(soft([3.5, 14, 1], [10, 17], [40, 28], [44.5, 34, 1], [37, 41.5], [20, 38], [7, 27])), black(circle(15.5, 26, 3.4), circle(24.5, 30.8, 3.8), circle(33.5, 34, 3.4)), glint(arc(15.5, 26, 2, 190, 270) + arc(24.5, 30.8, 2.3, 190, 270) + arc(33.5, 34, 2, 190, 270), 1.5), line('M4 14Q3 9 7 6', 2.6), fine('M8 15.5Q12 9 18 9.5')]);
+add('fruit', 'onion', 'Onion', 'vegetable cooking', [body(twin([24, 5, 1], [27, 14], [38, 20], [42, 30], [35, 39.5], [24, 41])), fine('M24 13Q15.5 24 22 40.5M24 13Q32.5 24 26 40.5M22 14Q8 22 13.5 37.5M26 14Q40 22 34.5 37.5'), fine('M20.5 42L19 45.5M24 42V46M27.5 42L29 45.5')]);
+add('fruit', 'garlic', 'Garlic', 'vegetable herb cooking bulb', [body(twin([24, 4, 1], [27, 5, 1], [27.5, 14], [37, 22], [40, 33], [33, 42], [24, 41])), fine('M24 13C17 20 16.5 34 21 41M24 13C31 20 31.5 34 27 41'), line('M19 44.5H29', 2.4)]);
+add('fruit', 'potato', 'Potato', 'vegetable chips cellar', [body(soft([7, 26], [12, 14], [24, 13], [34, 9], [43, 18], [41, 31], [31, 38], [16, 39])), fine('M15 23Q17 21 19 23M28 18Q30 16 32 18M25 31Q27 29 29 31M34 27.5Q35.5 26 37 27.5'), fill(circle(23.5, 23, 1), circle(14.5, 31.5, 1), circle(37, 19, 1))]);
+add('fruit', 'radish', 'Radish', 'vegetable beetroot turnip root salad', [black(place(LEAF, 24, 19, 17, -128), place(LEAF, 24, 19, 17, -52), place(LEAF, 24, 19, 17, -90)), glint('M24 14V7M20.5 14.5L17 10M27.5 14.5L31 10', 1.7), body(twin([24, 17], [35, 20], [37, 30], [29, 38], [25, 41], [24, 46, 1])), fine('M14.5 28.5Q14 24.5 17 22')]);
+add('fruit', 'cucumber', 'Cucumber', 'vegetable salad pickle gherkin', [body(place(box(-19, -7, 38, 14, 7), 22, 21, 1, -32)), fine('M11 24.5L15 22M19.5 19.5L23.5 17M28 14L31 12M15 30L19 27.5M23.5 24.5L27.5 22'), body(circle(34, 34, 10)), fine(circle(34, 34, 6.6), 1.6), fill(...around(34, 34, 6, 3.6, (x, y) => circle(x, y, 1)).split(/(?=M)/))]);
+add('fruit', 'olive', 'Olives', 'oil antipasti greek', [line('M6 8Q22 7 41 17', 2.6), body(place(LEAF, 18, 8, 15, -25), place(LEAF, 29, 11, 16, -8)), black(place(ROUND, 14, 25, [7, 9.5], 12), place(ROUND, 31.5, 32, [7.5, 10], -14)), line('M13.5 15L13 9M29 22L27 11', 2.4), glint('M10 25Q10 21 12.5 19M27 31.5Q26.5 27.5 28.6 25')]);
+add('sweets', 'cupcake', 'Cupcake', 'muffin cake bake sweet', [
+  body(round(2, [10, 28], [38, 28], [33.5, 44], [14.5, 44])), fine('M18 29.5L19.5 42.5M24 29.5V42.5M30 29.5L28.5 42.5'), body(soft([6.5, 27], [9.5, 20], [14.5, 18.5], [18, 12], [24, 9.5], [30, 12], [33.5, 18.5], [38.5, 20], [41.5, 27], [35, 30.5], [24, 29.5], [13, 30.5])), fine('M14.5 23.5Q23 25.5 31.5 20.5M19 16.5Q24 17.5 28 15'), black(circle(24, 6, 2.8)),
+]);
+add('sweets', 'cake', 'Cake', 'birthday candle party bake', [
+  black(...pair(place(DROP, 34.5, 7, 2)), place(DROP, 24, 5, 2)), line('M24 10V19M13.5 12V19M34.5 12V19', 2.8), body(box(6, 19, 36, 23, 4)), line('M6 27Q10.5 33 15 27.5Q19.5 33 24 27.5Q28.5 33 33 27.5Q37.5 33 42 27', 2.6), line('M3 43H45'), fill(circle(12, 37, 1.3), circle(24, 37, 1.3), circle(36, 37, 1.3)),
+]);
+add('sweets', 'cake-slice', 'Slice of cake', 'piece tart dessert bake', [body(round(1.5, [4, 23], [37, 13], [44, 23], [44, 41], [4, 41])), line('M4.5 23.5H43.5', 2.4), fill('M5 31H43V34H5Z'), black(circle(33, 11, 3.6)), glint(arc(33, 11, 2.2, 190, 270), 1.6), fine('M9 24Q10.5 28.5 12.5 24M20 24Q22 29.5 24.5 24M32 24Q34 28.5 36 24')]);
+add('sweets', 'pie', 'Pie', 'tart apple pie bake dessert', [line('M17 13C15 10 19 8 17 5M24 11C22 8 26 6 24 3M31 13C29 10 33 8 31 5', 2.2), body('M5 28C7 20 15 16 24 16C33 16 41 20 43 28Z'), fine('M14.5 18.5L20 27M24 16.5V27M33.5 18.5L28 27'), body(round(2, [8, 30], [40, 30], [36, 42], [12, 42])), body(soft([4, 29], [8, 26.5], [12, 28, 1], [16, 26], [20, 28, 1], [24, 26], [28, 28, 1], [32, 26], [36, 28, 1], [40, 26.5], [44, 29], [40, 32], [8, 32]))]);
+add('sweets', 'cookie', 'Cookie', 'biscuit bake sweet chocolate chip', [
+  body(soft([25, 4], [33, 5.5, 1], [34, 10.5], [38, 13, 1], [39, 17], [43.5, 19, 1], [43, 31], [36, 40.5], [24, 44], [10, 39], [4, 26], [8, 11.5], [16, 5.5])), black(circle(16, 15.5, 1.8), circle(27, 13.5, 1.5), circle(14, 29, 1.7), circle(24.5, 25, 2), circle(35, 26.5, 1.7), circle(27, 36, 1.8)), fine('M20 20.5L21 19.5M31.5 20L32.5 20.5M18.5 36L19.5 37M34 34L35 33'),
+]);
+add('sweets', 'macaron', 'Macaron', 'french bake sweet almond', [body(soft([6, 20], [10, 10.5], [24, 7], [38, 10.5], [42, 20], [24, 21.5])), body(soft([6, 30], [24, 28.5], [42, 30], [38, 38.5], [24, 41.5], [10, 38.5])), line('M7 22.5Q9 20.5 11 22.5T15 22.5T19 22.5T23 22.5T27 22.5T31 22.5T35 22.5T39 22.5T41 22M7 28.5Q9 30.5 11 28.5T15 28.5T19 28.5T23 28.5T27 28.5T31 28.5T35 28.5T39 28.5T41 29', 1.8), fill(box(8, 24, 32, 3)), fine('M12.5 15Q15 12 19.5 11.2')]);
+add('sweets', 'candy', 'Sweet', 'candy bonbon sugar treat', [body(...pair(soft([33, 24, 1], [42, 13.5, 1], [42.5, 19], [46, 24], [42.5, 29], [42, 34.5, 1]))), fine(both('M36 24H41.5')), body(circle(24, 24, 11.5)), fill('M18 15.2Q25 20 22.5 35.4L29 34.6Q32.5 22 25 12.6Z'), fine('M16.2 24.5Q16 21.5 17.6 19.5')]);
+add('sweets', 'candy-stripe', 'Peppermint', 'candy sweet mint swirl bonbon', [body(circle(24, 24, 19)), fill(...Array.from({ length: 6 }, (_, i) => { const a = i * 60; return `M24 24Q${at(24, 24, 11, a - 8)} ${at(24, 24, 19, a)}A19 19 0 0 1 ${at(24, 24, 19, a + 30)}Q${at(24, 24, 11, a + 22)} 24 24z`; }))]);
+add('sweets', 'ice-cream', 'Ice cream', 'cone dessert summer frozen', [
+  body(round(2, [12.5, 24], [35.5, 24], [24, 46])), fine('M18.5 25.5L28.5 36.5M26 25.5L32 31.5M29.5 25.5L19.5 36.5M22 25.5L16 31.5'), body(soft([9.5, 22], [12, 10], [24, 4], [36, 10], [38.5, 22], [34, 27], [29.5, 23.5], [24, 28], [18.5, 23.5], [14, 27])), fine('M15.5 16Q16.5 11 21 9.2'), fill(circle(28, 12, 1.2), circle(24, 17, 1.2), circle(32, 18, 1.2)),
+]);
+add('sweets', 'popsicle', 'Ice lolly', 'popsicle ice summer frozen', [body(box(21, 34, 6, 11.5, 3)), body(box(12, 3.5, 24, 32, 10)), fill('M13 21Q18.5 26.5 24 22Q29.5 17.5 35 22V28Q35 34.5 28 34.5H20Q13 34.5 13 28Z'), fine('M17.5 16V12.5Q17.5 9 21 8.5')]);
+add('sweets', 'sundae', 'Sundae', 'ice cream dessert cup cherry', [puff([16.5, 20, 5.5], [31.5, 20, 5.5], [24, 14.5, 6]), black(circle(24, 5.5, 2.4)), white(box(14, 17, 20, 6)), body('M8.5 23H39.5C38 32 33 36 27 37V41H33V44.5H15V41H21V37C15 36 10 32 8.5 23Z'), fine('M14.5 28L16.5 31.5M20 28.5L21 32.5M28 28.5L27 32.5M33.5 28L31.5 31.5')]);
+add('sweets', 'lollipop', 'Lollipop', 'candy sweet sucker', [line('M24 30V46', 3.2), body(circle(24, 17.5, 14)), line(curve([24, 17.5], [26, 15], [28.5, 18.5], [24, 23], [18.5, 18], [22, 11], [30.5, 11.5], [33.5, 19]), 2.6)]);
+add('sweets', 'donut', 'Doughnut', 'donut bake sweet', [body(circle(24, 24, 20)), fill(soft([24, 8.5], [32.5, 10], [38.6, 17], [37.6, 24], [39, 30.5], [33.4, 34], [30, 38.8], [24, 37], [17, 39.2], [14, 34], [9.2, 31], [10.6, 24], [9, 17.6], [15, 10.6])), body(circle(24, 24, 6)), glint('M15 15.5L17 17.5M25.5 12.5L28 13M33.5 19.5L34 22.5M14 24L14.5 27M19 33L21.5 34M31 31.5L33 29.5', 2)]);
+add('sweets', 'chocolate', 'Chocolate', 'bar cocoa sweet treat', [body(box(11, 3.5, 26, 40, 2.5)), black(...[0, 1, 2, 3].map((i) => box(i % 2 ? 26.2 : 15.2, i < 2 ? 7.7 : 16.2, 6.6, 4.8, 0.6))), body(round(1, [8.5, 23], [13.5, 26], [18.5, 23], [24, 26], [29.5, 23], [34.5, 26], [39.5, 23], [39.5, 44.5], [8.5, 44.5])), fill(place(HEART, 24, 35.3, 5))]);
+add('sweets', 'pudding', 'Pudding', 'flan caramel jelly dessert', [line('M4 42H44'), body(round(3, [14, 13], [34, 13], [40, 41], [8, 41])), fill('M14.5 13H33.5L36 22.5Q34 27.5 31.5 23Q29 20 26.5 24.5Q24 31 21 24.5Q19 20.5 16.5 24Q13.5 27 12 22.5Z'), black(circle(24, 9, 2.6)), glint('M18 16.5H22', 2)]);
+add('sweets', 'popcorn', 'Popcorn', 'cinema snack film movie', [body('M10 21C5.5 17 9 11 14 12.5C14 6.5 21 4 24 8C27 4 34 6.5 34 12.5C39 11 42.5 17 38 21Z'), fine('M17 16Q19.5 13 22 15.5M28 12.5Q30.5 11.5 31.5 14.5'), body(round(1.5, [8, 19.5], [40, 19.5], [35.5, 44], [12.5, 44])), fill('M14.4 21H19.4L20.6 42.5H16.7Z', 'M28.6 21H33.6L31.3 42.5H27.4Z')]);
+add('sweets', 'waffle', 'Waffle', 'breakfast sweet belgian heart', [body(place(HEART, 24, 25.5, 20)), fine('M8.5 15.5L30 37.5M16 9L36.5 30.5M39.5 15.5L18 37.5M32 9L11.5 30.5M6.5 25L24 42.5M41.5 25L24 42.5', 2.2)]);
+add('sweets', 'gingerbread', 'Gingerbread man', 'biscuit christmas bake cookie', [body(twin([24, 3.5], [31, 7], [31, 15.5, 1], [36, 17], [43, 18.5], [43, 25], [33, 26.5, 1], [34.5, 34], [39, 41], [33, 45.5], [27, 41], [24, 36, 1])), fill(both(circle(21, 9.5, 1.3)), circle(24, 22, 1.6), circle(24, 28.5, 1.6)), fine(arc(24, 11.5, 3, 25, 155), 1.8), fine(both('M38.5 18.8Q37 22 38.8 25M30.5 40.8Q33 38 36.5 39'), 1.8)]);
+add('sweets', 'honey-pot', 'Honey pot', 'bee jar sweet honey', [line('M41 3L31.5 14.5', 2.8), body(soft([11, 17, 1], [37, 17, 1], [42, 27], [38, 41], [24, 44], [10, 41], [6, 27])), body(box(8.5, 11.5, 31, 6.5, 3)), fill('M12 18H36V21Q34 27.5 31.5 22Q29.5 19.5 27.5 23Q25 31 22 23Q20 19.5 17 23.5Q13.5 26 12 21Z'), fine(sides(24, 35, 6, 5.2).map((point, i) => `${i ? 'L' : 'M'}${point}`).join('') + 'z')]);
 
-add('kitchen', 'jar', 'Jar', 'jam preserve pickle honey glass', [fill(box(12, 5, 24, 7, 2)), line(box(9, 15, 30, 29, 6)), line(box(15.5, 23, 17, 12, 1.5), 3)]);
-add('kitchen', 'bottle', 'Bottle', 'drink sauce oil juice', [
-  line('M20 4H28V14C28 17 33 19 33 24V41C33 43 32 44 30 44H18C16 44 15 43 15 41V24C15 19 20 17 20 14Z'), line('M15 28H33M15 36H33', 3),
+add('drinks', 'coffee', 'Coffee', 'cup tea hot drink mug', [
+  line('M17 14C14.5 11 19.5 9 17 4.5M26 14C23.5 11 28.5 9 26 4.5', 2.4), line('M36 23H39C46 23 46 34 39 34H34'), body('M7 19H37V30C37 38 32 41.5 22 41.5C12 41.5 7 38 7 30Z'), fill(place(HEART, 22, 30, 5)), line('M4 45H40', 2.4),
 ]);
-add('kitchen', 'wine', 'Wine glass', 'drink red white', [
-  line('M12 5H36C36.5 13 34 23 24 24C14 23 11.5 13 12 5Z'), fill('M13.5 14H34.5C33.5 19 30 22.5 24 22.5C18 22.5 14.5 19 13.5 14Z'), line('M24 24V42M15 43.5H33'),
+add('drinks', 'to-go', 'Takeaway cup', 'coffee to go paper cup hot drink', [body(round(1.5, [12, 13], [36, 13], [33, 45], [15, 45])), body(round(1, [12, 3.5], [36, 3.5], [37.5, 8], [10.5, 8])), body(box(9, 8, 30, 5.5, 2)), fill('M13 21H35L33.8 34H14.2Z'), white(place(ROUND, 24, 27.5, [3.2, 4.6], 25)), fine('M25 23.5Q22 27.5 23.5 31.5', 1.8)]);
+add('drinks', 'coffee-beans', 'Coffee beans', 'espresso roast coffee', [black(place(ROUND, 16, 17, [9.5, 12.5], -30), place(ROUND, 32.5, 32.5, [9, 12], 40)), glint(place('M0 -11C5 -5 -5 4 0 11', 16, 17, 1, -30) + place('M0 -10.5C5 -5 -5 4 0 10.5', 32.5, 32.5, 1, 40), 2.4)]);
+add('drinks', 'teapot', 'Teapot', 'tea hot drink herbal', [
+  line(arc(9, 27, 6.5, 80, 285)), body(round(1.5, [33, 32], [38, 18], [45.5, 13.5], [46, 17], [42.5, 21], [39, 35])), body(twin([24, 14], [35, 18], [38.5, 30], [32, 41], [24, 42])), black(circle(24, 9.5, 2)), fine('M12.5 19.5Q24 24.5 35.5 19.5'), line('M16 44H32', 2.6), fill(place(LEAF, 18, 34, 12, -28)), glint('M21 32.4L26 29.9', 1.5),
 ]);
-add('kitchen', 'beer', 'Beer', 'mug drink pub', [
-  line(box(8, 14, 24, 30, 3)), line('M32 19H37C40 19 42 21 42 24V31C42 34 40 36 37 36H32'), fill('M6 15C5 10 9 7 13 8C15 4.5 20 4.5 22 7C25 4.5 30 5.5 31 9C34 9 35.5 12 34 15Z'),
-  line('M16 22V37M24 22V37', 2.8),
+add('drinks', 'tea-bag', 'Tea', 'tea bag herbal infusion hot drink', [line('M22 14Q24 3 34 6Q38 8 37 14', 2), body(round(1.5, [15, 13], [29, 13], [35, 21], [35, 44], [9, 44], [9, 21])), fine('M10 21.5H34'), fill(place(LEAF, 16.5, 38, 15, -50)), glint('M19 35L23 30', 1.6), body(round(1, [33.5, 14], [40.5, 14], [40.5, 22], [33.5, 22]))]);
+add('drinks', 'milk', 'Milk', 'carton dairy cream drink', [body(round(1.5, [12, 18], [18, 8], [30, 8], [36, 18], [36, 44.5], [12, 44.5])), body(box(17, 3.5, 14, 5, 1)), line('M12.5 18.5H35.5', 2.4), fine('M18 9.5L24 18L30 9.5'), fill(soft([13, 34, 1], [18, 30], [24, 34], [30, 37], [35.4, 33, 1], [35, 43, 1], [13.4, 43, 1])), fine('M18 24.5H30')]);
+add('drinks', 'glass', 'Glass', 'juice water drink smoothie lemonade straw', [line('M27 13L32 3H38', 2.6), body(round(2, [10, 12], [38, 12], [34, 44.5], [14, 44.5])), fine('M12.5 20.5H36'), body(circle(37, 13, 6.5)), fill(...wedges(37, 13, 4.4, 6)), fill(box(17, 25, 6, 6, 1.2), box(25, 31, 6, 6, 1.2))]);
+add('drinks', 'juice', 'Juice box', 'carton drink kids lunch apple', [line('M22 11V4.5L30 2.5', 2.6), body(box(11, 11, 26, 33.5, 2.5)), fine('M11.5 17.5H36.5'), black(twin([24, 26, 1], [28, 24], [31.5, 27.5], [28.5, 36], [24, 36])), fine('M24 25.5Q24 22.5 27 21.5')]);
+add('drinks', 'water-bottle', 'Water bottle', 'drink sport refill plastic', [body(round(3, [18, 11], [30, 11], [35, 19], [35, 45], [13, 45], [13, 19])), black(box(19.5, 4, 9, 5, 1)), fill('M14.4 26Q19 22.5 24 26Q29 29.5 33.6 26V36Q29 39.5 24 36Q19 32.5 14.4 36Z'), fine('M18 21Q18.5 18 20.5 16')]);
+add('drinks', 'wine', 'Wine glass', 'drink red white', [
+  body('M13 4H35C37.5 14 34.5 26.5 24 26.5C13.5 26.5 10.5 14 13 4Z'), fill('M12.8 14.5Q18.5 12 24 14.5Q29.5 17 35.2 14.5C35 20.5 31 25.5 24 25.5C17 25.5 13 20.5 12.8 14.5Z'), glint('M17 18Q18 20.5 20 21.8', 1.8), line('M24 27V42.5M15 43.5H33'),
 ]);
-add('kitchen', 'coffee', 'Coffee', 'cup tea hot drink mug', [
-  line('M8 20H34V32C34 38 29 42 21 42C13 42 8 38 8 32Z'), line('M34 23.5H37C40.5 23.5 42.5 25.5 42.5 28.5C42.5 31.5 40.5 33.5 37 33.5H34', 3.6),
-  line('M15 14C13 11 17 9 15 5M24 14C22 11 26 9 24 5', 3),
+add('drinks', 'wine-bottle', 'Wine bottle', 'red white drink cellar vineyard', [black(soft([20.5, 4, 1], [27.5, 4, 1], [27.5, 15], [32, 20], [33, 26], [33, 44, 1], [15, 44, 1], [15, 26], [16, 20], [20.5, 15])), glint('M20 9.5H28', 1.8), white(box(16.5, 25, 15, 12)), fill(circle(20.8, 29, 2), circle(27.2, 29, 2), circle(24, 33.6, 2)), fine('M24 29V27', 1.6), glint('M19 20Q19.5 18.5 21 17', 1.8)]);
+add('drinks', 'champagne', 'Champagne', 'sparkling wine party new year cheers toast', [...[[15, -14], [33, 14]].flatMap(([x, turn]) => [body(place('M-5.5 -15L5.5 -15C6.5 -5 5 3 0 3C-5 3 -6.5 -5 -5.5 -15Z', x, 24, 1, turn)), fill(place('M-5 -8L5 -8C5 -2 4 2 0 2C-4 2 -5 -2 -5 -8Z', x, 24, 1, turn)), line(place('M0 3L0 16M-4.5 17L4.5 17', x, 24, 1, turn))]), fill(circle(24, 6, 1.5), circle(20, 2.8, 1.1), circle(28.5, 2.8, 1.1))]);
+add('drinks', 'beer', 'Beer', 'mug drink pub', [
+  line('M33 20H38C41 20 43 22 43 25V32C43 35 41 37 38 37H33'), body(box(8, 14, 25, 30.5, 3)), line('M15 23V37M20.5 23V37M26 23V37', 2.4), puff([10.5, 13, 4.5], [17, 9.5, 5], [25, 9, 5], [31, 13, 4.5], [20.5, 13.5, 4]),
 ]);
-add('kitchen', 'cocktail', 'Cocktail', 'drink bar party glass', [line('M7 8H41L24 26Z'), line('M24 26V42M15 43.5H33'), fill(circle(31, 13.5, 3.2)), line('M31 13L39 3.5', 2.6)]);
-add('kitchen', 'pot', 'Pot', 'cooking soup stew pan', [line(box(8, 21, 32, 22, 4)), line('M6 19.5H42M8 28H3M40 28H45'), fill(circle(24, 14, 3.6))]);
-add('kitchen', 'chef', 'Chef hat', 'cook kitchen baker', [
-  line('M13 30C7 30 4 26 4 21C4 16 8 13 13 13C14 8 19 5 24 5C29 5 34 8 35 13C40 13 44 16 44 21C44 26 41 30 35 30V42H13Z'), line('M13 36H35', 3),
+add('drinks', 'cocktail', 'Cocktail', 'drink bar party glass', [line('M33 13L40 3', 2.4), body(round(1, [5, 9], [43, 9], [24, 28])), fill(poly([12.5, 14.5], [35.5, 14.5], [24, 26])), white(circle(29.5, 15, 4.6)), black(circle(29.5, 15, 1.9)), line('M24 28V43M15 44H33')]);
+add('drinks', 'bubble-tea', 'Bubble tea', 'boba pearl drink smoothie milkshake', [line('M27 14L31 2.5', 3.4), body(round(1.5, [11, 15], [37, 15], [33, 45], [15, 45])), body('M10 14.5C10 9.5 15 7.5 24 7.5C33 7.5 38 9.5 38 14.5Z'), black(...[[18.5, 40], [24, 40.6], [29.5, 40], [20.5, 34.5], [27.5, 34.5], [24, 29.5]].map(([x, y]) => circle(x, y, 1))), fine('M13 21Q18.5 24 24 21Q29.5 18 35 21')]);
+add('kitchen', 'jar', 'Jar', 'jam preserve pickle honey glass', [
+  body(soft([14, 14, 1], [34, 14, 1], [40, 20], [40, 38], [35, 44], [13, 44], [8, 38], [8, 20])), black(box(12.5, 5, 23, 6, 1.5)), glint('M17 8H22', 1.8), body(box(13.5, 22, 21, 14.5, 2)), fill(place(HEART, 24, 29.5, 4.8)),
 ]);
-add('kitchen', 'cutlery', 'Knife and fork', 'eat meal restaurant dinner', [line('M14 5V44M8 5V15C8 19 10.5 21 14 21C17.5 21 20 19 20 15V5', 3.6), fill('M30 4C36 7.5 39 15 39 26H34.5V44.5H30Z')]);
-add('kitchen', 'salt', 'Shaker', 'salt pepper spice seasoning', [
-  fill('M16 14C16 8 19.5 5 24 5C28.5 5 32 8 32 14Z'), white(circle(20.5, 10.5, 1.5), circle(27.5, 10.5, 1.5), circle(24, 8, 1.5)), line('M16 18H32L35 44H13Z'),
+add('kitchen', 'jam', 'Jam jar', 'preserve strawberry fabric lid homemade jelly', [
+  body(box(9, 17, 30, 27.5, 6)), body(soft([13, 6], [24, 4], [35, 6], [38, 11], [43.5, 18, 1], [37, 17], [32, 20], [24, 18], [16, 20], [11, 17], [4.5, 18, 1], [10, 11])), fill(circle(17, 9, 1.4), circle(24, 8, 1.4), circle(31, 9, 1.4), circle(20.5, 13, 1.4), circle(27.5, 13, 1.4), circle(34, 13, 1.2), circle(14, 13, 1.2)),
+  black(twin([24, 28], [29, 26.5], [31.5, 30], [28.5, 36], [24, 40])), glint('M21.5 31V31.1M26.5 31V31.1M24 34.5V34.6', 1.7), line('M24 27.5L20.5 24.5M24 27.5L27.5 24.5', 2.2),
 ]);
+add('kitchen', 'bottle', 'Bottle', 'drink sauce oil juice vinegar', [
+  body(soft([20, 10, 1], [28, 10, 1], [28.5, 17], [34, 23], [35, 29], [35, 44.5, 1], [13, 44.5, 1], [13, 29], [14, 23], [19.5, 17])), black(box(20.5, 4, 7, 4.5, 1)), fine('M13.5 29H34.5M13.5 40H34.5'), fill(place(DROP, 24, 34.2, 3.9)),
+]);
+add('kitchen', 'spice-jar', 'Spice jar', 'spices herbs seasoning salt pepper', [body(box(11, 16, 26, 28.5, 4)), black(box(12.5, 5, 23, 9.5, 2)), glint('M18 9.7V9.8M24 9.7V9.8M30 9.7V9.8', 2.4), line('M24 38V27', 2.2), fill(place(LEAF, 24, 35.5, 8.5, -35), place(LEAF, 24, 35.5, 8.5, -145), place(LEAF, 24, 30.5, 7.5, -40), place(LEAF, 24, 30.5, 7.5, -140), place(LEAF, 24, 28.5, 7, -90))]);
+add('kitchen', 'salt', 'Shaker', 'salt pepper spice seasoning', [body(round(2, [16, 17], [32, 17], [36, 44.5], [12, 44.5])), body('M15 16C15 8 18.5 4.5 24 4.5C29.5 4.5 33 8 33 16Z'), fill(circle(20.5, 11, 1.3), circle(27.5, 11, 1.3), circle(24, 8.4, 1.3)), fill('M14.6 32Q19 29 24 32Q29 35 33.4 32L34.8 43H13.2Z')]);
+add('kitchen', 'pepper-mill', 'Pepper mill', 'grinder spice seasoning', [body(soft([17, 45, 1], [16.5, 38], [20, 29], [18, 20, 1], [30, 20, 1], [28, 29], [31.5, 38], [31, 45, 1])), body(twin([24, 7.5], [30, 9], [32.5, 14], [30.5, 19.5, 1])), black(circle(24, 4.5, 1.7)), fine('M20.5 33.5H27.5M18 39.5H30')]);
+add('kitchen', 'pot', 'Pot', 'cooking soup stew pan', [line('M8 27H3.5M40 27H44.5', 3.6), body('M8 21H40V36C40 41 37 43.5 33 43.5H15C11 43.5 8 41 8 36Z'), body('M6 21C7 15 14 12 24 12C34 12 41 15 42 21Z'), black(circle(24, 8.5, 2)), fine('M14 35.5V29')]);
+add('kitchen', 'pan', 'Pan', 'frying pan cooking egg skillet', [line('M32 32L43 43', 5.6), body(circle(19.5, 19.5, 16)), line(soft([11, 14.5], [18, 9.5], [24, 12], [29.5, 15.5], [28, 22], [24, 28.5], [16.5, 27.5], [11, 23.5]), 2.2), black(circle(20, 19, 3)), glint(arc(20, 19, 2.6, 190, 270), 1.5)]);
+add('kitchen', 'chef', 'Chef hat', 'cook kitchen baker', [puff([13, 20, 7.5], [24, 13.5, 9], [35, 20, 7.5]), white(circle(24, 21, 9), poly([13, 20], [35, 20], [35.5, 32], [12.5, 32])), line('M12 26.8L12.5 43.5H35.5L36 26.8'), fine('M13 36.5H35M20 32V24M28 32V24')]);
+add('kitchen', 'oven-mitt', 'Oven glove', 'mitt baking hot kitchen', [body(soft([17, 32, 1], [14, 27], [5, 23.5], [5.5, 17], [11, 16.5], [15.5, 19, 1], [16, 9], [24.5, 4], [33.5, 8], [35.5, 19], [33, 32, 1])), black(box(16, 34, 18, 9, 1.5)), glint('M20 38.5H30', 2), fill(place(HEART, 25, 18, 4.4))]);
+add('kitchen', 'apron', 'Apron', 'cooking baking kitchen', [line('M18 9C18 2.5 30 2.5 30 9', 2.4), line('M12 24L4 27.5M36 24L44 27.5', 2.4), body(soft([17, 9, 1], [31, 9, 1], [32, 17], [38, 22, 1], [38, 44, 1], [10, 44, 1], [10, 22, 1], [16, 17])), fine('M16 28H32V34Q32 38 28 38H20Q16 38 16 34Z'), fill(place(HEART, 24, 17, 3.6))]);
+add('kitchen', 'cutlery', 'Knife and fork', 'eat meal restaurant dinner', [body(box(13, 24, 5, 21, 2.5)), line('M8.5 4V13C8.5 19 11 22 15.5 22C20 22 22.5 19 22.5 13V4M15.5 4V21', 2.8), body('M30 4C37 7 40 14 40 27H35V42.5Q35 45 32.5 45Q30 45 30 42.5Z'), fine('M31 27H34')]);
+add('kitchen', 'plate', 'Plate', 'meal dinner restaurant lunch', [body(circle(24, 24, 13.5)), fine(circle(24, 24, 8.6)), line('M4.5 10V17Q4.5 20 6.5 20.5V38M4.5 10V15M8.5 10V17Q8.5 20 6.5 20.5', 2.2), line('M43.5 38V10Q39.5 14 40.5 25H43.5', 2.2)]);
+add('kitchen', 'whisk', 'Whisk', 'bake baking mix homemade cooking', [black(box(21.7, 3.5, 4.6, 14, 2.2)), body(twin([24, 19.5, 1], [30, 25], [35, 35], [30, 43], [24, 45])), fine('M24 20C18 27 17.5 38 24 44.5M24 20C30 27 30.5 38 24 44.5M24 20V44.5'), glint('M24 6.5V12', 1.6)]);
+add('kitchen', 'spoon', 'Spoon', 'wooden cooking stir soup', [body(place(box(-2.2, 0, 4.4, 27, 2.2), 26, 19, 1, 35)), body(place(ROUND, 31, 12.5, [7.5, 10], 35)), fine(place(arc(0, 0, 4.4, 130, 230), 31, 12.5, 1.2, 35))]);
+add('kitchen', 'rolling-pin', 'Rolling pin', 'bake baking dough pastry', [black(place(box(-21.5, -2.2, 43, 4.4, 2.2), 24, 24, 1, -40)), body(place(box(-13.5, -6.5, 27, 13, 3), 24, 24, 1, -40)), fine('M15.5 28.5L29.5 16.8')]);
+add('kitchen', 'grater', 'Grater', 'cheese grate vegetable', [line('M18 9V6Q18 3 21 3H27Q30 3 30 6V9', 2.8), body(round(2, [14, 9], [34, 9], [40, 44.5], [8, 44.5])), fill(...[[19, 17], [24, 17], [29, 17], [17, 24], [24, 24], [31, 24], [16, 31], [24, 31], [32, 31]].map(([x, y]) => `M${x - 2.2} ${y + 1.4}A2.2 2.6 0 0 1 ${x + 2.2} ${y + 1.4}Z`)), fine('M9.8 38H38.2')]);
+add('kitchen', 'board', 'Chopping board', 'cutting knife prepare vegetables', [body('M8 14Q8 11 11 11H18V6Q18 3.5 21 3.5H27Q30 3.5 30 6V11H37Q40 11 40 14V41.5Q40 44.5 37 44.5H11Q8 44.5 8 41.5Z'), fill(circle(24, 8, 1.7)), fine('M14 18H27M14 38.5H34'), body(soft([13, 31.5, 1], [15, 25], [28, 23.5, 1], [28, 31.5, 1])), black(box(28.5, 24.7, 6, 1.8, 0.8))]);
+add('kitchen', 'measure', 'Measuring jug', 'cup measure baking litre', [line('M34 17H40Q43.5 17 43 21L42 31Q41.5 35 37.5 35H33.5'), body(round(2, [4, 8], [37, 8], [34, 43.5], [12, 43.5], [9.5, 15])), fill('M11 30Q17 27.5 23 30Q29 32.5 34.4 30L33.2 42H12.6Z'), fine('M28 15.5H34M30 21H33.5M28 26H33.5')]);
+add('kitchen', 'scale', 'Kitchen scales', 'weigh weight baking balance', [body('M6 8H42C42 15 36 18.5 31 18.5H17C12 18.5 6 15 6 8Z'), body(round(4, [14, 18.5], [34, 18.5], [40, 44], [8, 44])), body(circle(24, 31.5, 8)), line('M24 31.5L28 27.5', 2.2), fill(circle(24, 26.2, 0.9), circle(18.8, 31.5, 0.9), circle(29.2, 31.5, 0.9))]);
+add('kitchen', 'mixer', 'Mixer', 'baking machine stand mixer dough', [body(round(2, [32, 18], [42, 18], [42, 44], [32, 44])), body(box(8, 39.5, 36, 5, 2)), body('M7 10C7 6 10 4.5 15 4.5H36C41 4.5 43.5 8 43.5 12C43.5 17 40 19.5 35 19.5H14C9 19.5 7 15 7 10Z'), line('M17 20.5V25', 2.6), body('M6 26H29C29 33 25.5 38.5 20 38.5H15C9.5 38.5 6 33 6 26Z'), fill(circle(37, 12, 2)), fine('M13 9.5H24')]);
+add('kitchen', 'kettle', 'Kettle', 'water boil tea hot', [line('M15 16C15 4 35 4 35 16'), body(round(1.5, [33, 30], [40, 19], [45.5, 17.5], [41, 34])), body(soft([14, 15, 1], [32, 15, 1], [37.5, 26], [39, 43.5, 1], [7, 43.5, 1], [8.5, 26])), fill(circle(23, 12.5, 2.9)), fine('M8.5 37H37.5'), fine('M13.5 30Q13.8 24 17 20')]);
+add('kitchen', 'toaster', 'Toaster', 'bread breakfast toast', [body('M14 20V12C10.5 9 12.5 5 16.5 5H31.5C35.5 5 37.5 9 34 12V20Z'), body(box(5.5, 18, 37, 24, 6)), line('M12 44.5V42.5M36 44.5V42.5', 3.6), fine('M12 24.5H28'), black(box(34, 24.5, 3, 5, 1)), fill(circle(35.5, 36, 1.7)), fine('M20 11H28')]);
+add('kitchen', 'fridge', 'Fridge', 'refrigerator freezer cold keep cool', [line('M15 44.5V46M33 44.5V46', 3), body(box(10.5, 3, 27, 41.5, 4)), line('M11 17.5H37', 2.4), line('M16 9V13M16 22.5V30', 2.8), fine('M29 27V35M25.5 29L32.5 33M32.5 29L25.5 33', 1.8)]);
+add('kitchen', 'oven', 'Oven', 'cooker stove baking', [body(box(6, 5, 36, 39, 3)), line('M6.5 15H41.5', 2.4), fill(circle(13, 10, 1.7), circle(19.5, 10, 1.7), circle(35, 10, 1.7)), body(box(12, 20.5, 24, 18, 2)), fine('M16 28L20 24.5M16 33L25 25')]);
+add('kitchen', 'mortar', 'Mortar', 'spices spice herbs grind pestle seasoning', [body(place(box(-3, -15, 6, 19, 3), 31, 19, 1, 38)), body('M6 21H42C42 31 38 36 32 38V40Q35 41 35 44.5H13Q13 41 16 40V38C10 36 6 31 6 21Z'), fine('M11.5 26Q13 31 17.5 33')]);
+add('kitchen', 'tin', 'Tin', 'can canned preserved tinned food', [body('M9 10V39C9 46 39 46 39 39V10Z'), body(oval(24, 10, 15, 5.5)), fine(oval(24, 10, 9.5, 2.6), 1.8), fill('M10 20Q24 28.5 38 20V34Q24 42.5 10 34Z'), white(circle(24, 31.2, 4.8)), fill(place(HEART, 24, 31.6, 2.9))]);
+add('kitchen', 'honey', 'Honeycomb', 'honey bee sweet spread', [body(...[[15.5, 14.5], [32.5, 14.5], [24, 29]].map(([x, y]) => round(1, ...sides(x, y, 6, 9.8)))), fill(round(1, ...sides(32.5, 14.5, 6, 6))), black(place(DROP, 24, 43.5, 2))]);
+add('kitchen', 'lunchbox', 'Lunch box', 'food container leftovers snack school', [body(box(4, 19, 40, 23, 5)), body(box(3, 12.5, 42, 9.5, 3)), black(box(20.5, 18.5, 7, 6, 1.5)), fine('M9.5 35.5H17M9.5 31H14')]);
+add('kitchen', 'egg-box', 'Eggs', 'egg carton box farm fresh', [body(...[13, 24, 35].map((x) => place(twin([24, 14], [29, 21], [29, 29], [24, 32]), x - 24, -4))), body(round(2, [3, 25], [8, 25], [13, 29], [18.5, 25], [24, 29], [29.5, 25], [35, 29], [40, 25], [45, 25], [41, 40], [7, 40])), fine('M14 35H34')]);
+add('kitchen', 'cleaver', 'Cleaver', 'meat knife butcher chop', [black(place(box(-2.2, 0, 4.4, 17, 2), 32, 30, 1, -42)), body(place(round(2, [-13, -24], [6, -24], [6, 1], [-8, 1]), 29, 28, 1, -42)), fill(circle(12.4, 15.6, 1.6)), fine('M33 24L22 12.5')]);
+add('home', 'house', 'House', 'home building address', [line('M34.5 8V14', 4.5), body(box(9, 20, 30, 24, 1.5)), body(round(1.5, [24, 4], [45, 23], [3, 23])), fill('M20 43V34Q20 30.5 24 30.5Q28 30.5 28 34V43Z'), white(circle(26, 37.5, 0.9)), fill(place(HEART, 24, 16.5, 3.4)), body(box(12.5, 28.5, 4, 5, 0.5), box(31.5, 28.5, 4, 5, 0.5))]);
+add('home', 'key', 'Key', 'keys lock door spare', [line('M21 24H44M36 24V31.5M43 24V30'), body(circle(13.5, 24, 9.5)), fill(place(HEART, 13.5, 24.5, 4.6))]);
+add('home', 'door', 'Door', 'entrance exit room', [body(box(10, 3.5, 28, 41, 2)), body(box(15.5, 9, 17, 12, 1)), body(box(15.5, 26, 17, 13, 1)), fill(circle(33.8, 24, 2.1)), line('M5 44.5H43')]);
+add('home', 'window', 'Window', 'curtains room view', [body(box(8, 7, 32, 34, 1.5)), fine('M24 8V40M9 24H39', 2.4), body(...pair(soft([40, 7, 1], [40, 36, 1], [33, 34, 1], [36, 22], [28, 8, 1]))), line('M4 6.5H44M6 42.5H42')]);
+add('home', 'bed', 'Bed', 'bedroom sleep bedding sheets guest', [line('M5 10V43M43 26V43', 3.4), body(box(6.5, 32, 35, 6, 1)), body(soft([15, 23], [23, 19], [35, 20.5], [42, 27], [42, 33, 1], [14, 33, 1])), body(box(7, 23.5, 12.5, 8, 3.5)), fine('M25 26.5Q32 25 36.5 29')]);
+add('home', 'sofa', 'Sofa', 'couch living room cushion', [line('M11 40V44M37 40V44', 3.4), body('M9 24V15Q9 9 15 9H33Q39 9 39 15V24Z'), fine('M24 10V24'), body(box(10, 24, 28, 10, 2)), body(...pair('M36 26Q36 19.5 41 19.5Q46 19.5 46 26V35Q46 40 41 40H36Z')), body(box(10.5, 32, 27, 8, 1)), fill(place(HEART, 16.5, 17.5, 3.6))]);
+add('home', 'armchair', 'Armchair', 'chair living room seat', [line('M14 40L12 45M34 40L36 45', 3.4), body(soft([13, 28, 1], [11, 12], [24, 4], [37, 12], [35, 28, 1])), fill(circle(19, 14, 1.4), circle(29, 14, 1.4), circle(24, 19.5, 1.4)), body(...pair(soft([33, 27, 1], [35, 21], [42, 20.5], [43.5, 27], [40, 40, 1], [33, 40, 1]))), body(box(14, 28, 20, 12, 3))]);
+add('home', 'lamp', 'Lamp', 'light bedside table reading', [line('M24 22V41'), body(round(1.5, [16, 5], [32, 5], [40, 24], [8, 24])), line('M15 43.5H33', 3.4), line('M31 25V31', 1.8), fill(circle(31, 32.5, 1.6)), fine('M18.5 10.5L15.5 18.5')]);
+add('home', 'bulb', 'Light bulb', 'lamp light idea electric', [body(soft([18, 34, 1], [17, 29], [10.5, 21], [13, 9.5], [24, 4], [35, 9.5], [37.5, 21], [31, 29], [30, 34, 1])), black(box(19, 36.5, 10, 6, 1.5)), glint('M19 39.5H29', 1.7), fine('M22 33V23L19 19.5H29L26 23V33'), fine('M15 17Q16 11.5 20.5 9.5')]);
+add('home', 'lantern', 'Lantern', 'candle light garden camping', [line(arc(24, 11, 7, 180, 360), 2.6), body(round(1, [16, 9], [32, 9], [37, 16], [11, 16])), body(box(12.5, 16, 23, 24, 1)), body(box(20, 29, 8, 11, 1)), black(place(DROP, 24, 23.8, 2.2)), black(box(10.5, 41, 27, 3, 1))]);
+add('home', 'storage', 'Storage box', 'box crate container stuff attic cellar', [body(box(7, 17, 34, 26, 2)), body(box(3.5, 8, 41, 10, 2)), black(box(19, 24.5, 10, 2.4, 1.2)), fine('M13 37H20')]);
+add('home', 'shelf', 'Shelf', 'bookcase books storage rack', [body(box(6, 3.5, 36, 41, 1.5)), line('M6 17H42M6 31H42', 2.6), fill(box(10.5, 7.5, 3.5, 9), box(20, 7.5, 3, 9)), fine('M16.5 8V16M25.5 8.5L28.5 16'), body(circle(18, 26, 3.6)), black(box(32, 24, 4, 5.5, 1)), fine('M34 23.5V19.5M34 21L37 19M34 21L31 19'), fill(box(11, 35, 3, 8), box(26, 35, 3, 8), box(35, 35, 3, 8)), fine('M17 35.5V42.5M21.5 35.5V42.5M32 35.5V42.5')]);
+add('home', 'drawers', 'Drawers', 'chest dresser cupboard bedroom', [line('M11 42V45M37 42V45', 3.4), body(box(6, 6, 36, 36, 2)), line('M6.5 18H41.5M6.5 30H41.5', 2.4), black(box(20.5, 11.3, 7, 1.4, 0.7), box(20.5, 23.3, 7, 1.4, 0.7), box(20.5, 35.3, 7, 1.4, 0.7))]);
+add('home', 'plug', 'Plug', 'power cable charger electric socket', [line('M18.5 14V5M29.5 14V5', 3.4), line('M24 32V36Q24 41 29 41H34Q39 41 39 45', 3), body('M12 14H36V21C36 28 31 32.5 24 32.5C17 32.5 12 28 12 21Z'), fill(poly([25.5, 16.5], [19.5, 24.4], [23.4, 24.4], [22, 30], [28.6, 21.8], [24.4, 21.8]))]);
+add('home', 'battery', 'Battery', 'batteries power charge', [black(box(41, 19.5, 3.5, 9, 1)), body(box(4, 13, 35, 22, 4)), fill(box(8.5, 17.5, 6.5, 13, 1.2), box(17.5, 17.5, 6.5, 13, 1.2)), fine('M31.5 20.5V27.5M28 24H35', 2.2)]);
+add('home', 'remote', 'Remote control', 'tv television electronics', [body(place(box(-7.5, -20, 15, 40, 5), 24, 24, 1, 20)), fill(circle(29, 11.5, 2.9)), fine(place(circle(0, -5, 3.6), 24, 24, 1, 20)), fill(...[[-3, 4], [3, 4], [-3, 9], [3, 9], [-3, 14], [3, 14]].map(([x, y]) => place(circle(x, y, 1.5), 24, 24, 1, 20)))]);
+add('home', 'tv', 'Television', 'tv screen film living room', [line('M17 3L24 11L31 3', 2.6), body(box(4, 11, 40, 28, 4)), body(box(9, 16, 24, 18, 3)), fill(circle(38.6, 19.5, 2.5), circle(38.6, 25.5, 2.5)), line('M14 39L12 44M34 39L36 44'), fine('M13.5 23L18 19.5')]);
+add('home', 'camera', 'Camera', 'photos photo pictures', [body(round(2, [16, 13], [19, 7], [29, 7], [32, 13])), body(box(3.5, 12.5, 41, 28, 5)), fill('M5 20H43V29H5Z'), body(circle(24, 26, 9.5)), black(circle(24, 26, 3.6)), glint(arc(24, 26, 2.8, 190, 260), 1.6), fill(circle(38.5, 16.8, 1.4)), fine('M8.5 16.8H13')]);
+add('home', 'music', 'Music', 'note song audio records', [line('M18 36V11L39 6V31'), fill('M16.5 11.5L40.5 5.5V12L16.5 18Z'), black(place(ROUND, 13, 37, [5, 3.8], -20), place(ROUND, 34, 32, [5, 3.8], -20))]);
+add('home', 'pill', 'Pill', 'medicine tablets pharmacy vitamins', [body(place(box(-17, -7, 34, 14, 7), 21, 20, 1, -45)), fill(place('M0 -7H-10A7 7 0 0 0 -10 7H0Z', 21, 20, 1, -45)), fine('M26 11L29 8.5'), body(circle(35.5, 36, 8)), fine('M30.5 41L40.5 31')]);
+add('home', 'first-aid', 'First aid', 'plasters bandage medicine emergency kit', [line('M17 12V9Q17 5 21 5H27Q31 5 31 9V12', 3), body(box(4, 12, 40, 30, 5)), fine('M10.5 13V41M37.5 13V41'), black(box(22, 20, 4, 14, 0.6), box(17, 25, 14, 4, 0.6))]);
+add('home', 'plaster', 'Plaster', 'bandage first aid wound band', [body(place(box(-21, -7.5, 42, 15, 7), 24, 24, 1, -40)), fine(place('M-8 -7.5V7.5M8 -7.5V7.5', 24, 24, 1, -40)), fill(...[[-3, -3], [3, -3], [-3, 3], [3, 3], [0, 0], [-13.5, 0], [13.5, 0]].map(([x, y]) => place(circle(x, y, 1.3), 24, 24, 1, -40)))]);
+add('home', 'bucket', 'Bucket', 'cleaning clean mop wash', [puff([15.5, 13, 4], [23.5, 9.5, 5], [32, 12.5, 4]), body(round(2, [8, 19], [40, 19], [35.5, 44], [12.5, 44])), body(box(5.5, 14.5, 37, 6.5, 2)), line('M9 21Q24 41 39 21', 2.4), body(circle(37, 5.5, 2.4)), fill(circle(12, 5, 2.1))]);
+add('home', 'broom', 'Broom', 'cleaning sweep dustpan brush', [line('M38.5 5L25 26', 3.6), body(soft([21, 23, 1], [30, 28.5, 1], [29, 37], [31, 44.5, 1], [6, 40, 1], [14, 32])), line('M18.5 27.5L29 34', 2.4), fine('M12 41L18 33.5M18.5 42L22 35.5M25 43L26 37')]);
+add('home', 'spray', 'Cleaning spray', 'bottle cleaner clean disinfect', [body(round(2, [17, 20], [30, 20], [36, 28], [36, 45], [12, 45], [12, 28])), body(round(1, [15, 5], [31, 5], [34, 12], [28, 12], [28, 17], [19, 17], [19, 12], [15, 12])), line('M29 13Q29 17 33 18.5', 2.4), fine('M9.5 5.5L5 3.5M9.5 8.5H4M9.5 11.5L5 13.5'), fill(place(SPARK, 24, 34.5, 7))]);
+add('home', 'washing', 'Washing machine', 'laundry wash clothes', [body(box(6, 3.5, 36, 41, 3.5)), fine('M6.5 12.5H41.5'), fill(circle(12.5, 8.2, 1.7), circle(18, 8.2, 1.7)), fine('M28 8.2H37'), body(circle(24, 28, 11.5)), fill('M15.3 28.5Q19.5 25.5 24 28.5Q28.5 31.5 32.7 28.5C32 33.5 28.5 36.8 24 36.8C19.5 36.8 16 33.5 15.3 28.5Z'), fine(circle(24, 28, 7.7), 1.4)]);
+add('home', 'iron', 'Iron', 'ironing laundry clothes', [line('M14 16Q14 8.5 21 8.5H33Q39 8.5 40 15L41 21', 3.6), body(soft([3.5, 37, 1], [7, 26], [19, 20, 1], [41, 20, 1], [44, 37, 1])), fine('M4.5 32H43'), fill(circle(29, 26, 1.7)), fine('M34 26H38'), line('M3 41.5H45', 2.4)]);
+add('home', 'toilet-roll', 'Toilet roll', 'toilet paper bathroom wc', [body(round(1, [26, 9], [43.5, 9], [43.5, 42], [38, 39], [32, 42], [26, 39])), body('M16 6H30C35.5 6 38 12 38 19C38 26 35.5 32 30 32H16Z'), body(oval(16, 19, 11, 13)), black(oval(16, 19, 2.6, 3.4)), fine('M30 36H38.5')]);
+add('home', 'toothbrush', 'Toothbrush', 'bathroom dental teeth toothpaste', [body(place(box(-22, -2.4, 44, 4.8, 2.4), 24, 28, 1, -38)), fill(...[0, 1, 2, 3].map((i) => place(box(8.6 + i * 3.4, -9.5, 2.4, 7), 24, 28, 1, -38))), fine('M14 11Q14 7 17.5 7Q14 7 14 3.5Q14 7 10.5 7Q14 7 14 11'), fill(circle(21.5, 12.5, 1.6))]);
+add('home', 'tooth', 'Tooth', 'dentist teeth dental care', [body(twin([24, 9.5], [33, 5], [41.5, 11], [40, 24], [36, 36], [32, 44], [28.5, 39], [24, 29])), fine('M13 18Q12 12 17 10')]);
+add('home', 'bath', 'Bath', 'bathroom bathtub bubbles relax', [line('M12 42L10.5 45.5M36 42L37.5 45.5', 3.4), line('M8 25V9Q8 4 13 4Q17 4 17.5 8', 3), body('M4 25H44V29C44 38 39 42 31 42H17C9 42 4 38 4 29Z'), puff([22, 21, 4], [29, 18, 5], [36, 21.5, 4]), white(box(18, 22, 22, 3)), line('M3 25H45'), body(circle(28, 7, 2.6)), fill(circle(36.5, 9.5, 2.3))]);
+add('home', 'shower', 'Shower', 'bathroom wash water shampoo', [line('M9 45V10Q9 4 16 4H20Q26 4 26 11', 3.2), body('M15 22C15 14 19 11 26 11C33 11 37 14 37 22Z'), fine('M18.5 27V31M26 27V31M33.5 27V31M22 33.5V37.5M30 33.5V37.5M18.5 40V44M26 40V44M33.5 40V44', 2.4)]);
+add('home', 'laundry', 'Laundry basket', 'washing clothes dirty', [body(soft([13, 14, 1], [18, 6], [25, 9], [31, 5], [36, 14, 1])), fine('M20 13Q21 10 23.5 11'), body(round(2, [6, 14], [42, 14], [37.5, 44], [10.5, 44])), fine('M7.5 21.5H40.5M9 29H39M10 36.5H38M16 15L18 43.5M24 15V43.5M32 15L30 43.5', 1.8)]);
+add('home', 'vacuum', 'Vacuum cleaner', 'hoover cleaning', [line('M29 26C40 24 36 6 25 7L12 38', 3), body(round(1, [4, 40], [18, 38.5], [18, 44], [4, 44])), body('M22 42V33C22 26 28 23 34 24C41 25 45 31 45 42Z'), body(circle(30, 39, 5.6)), fill(circle(30, 39, 2)), fine('M37 30.5L40.5 34')]);
+add('clothes', 'shirt', 'T-shirt', 'shirt clothes clothing laundry wardrobe tops', [body(round(1.5, [16, 6], [32, 6], [46, 15], [40.5, 25], [35.5, 22], [35.5, 43], [12.5, 43], [12.5, 22], [7.5, 25], [2, 15])), line('M17.5 6.5Q24 16 30.5 6.5', 2.6), fill(place(HEART, 24, 24.5, 4.8))]);
+add('clothes', 'jumper', 'Jumper', 'sweater pullover knitwear winter', [body(soft([16, 7, 1], [32, 7, 1], [39, 11], [44, 25], [46, 40, 1], [38.5, 41, 1], [36, 26, 1], [36, 43.5, 1], [12, 43.5, 1], [12, 26, 1], [9.5, 41, 1], [2, 40, 1], [4, 25], [9, 11])), line('M17 7.5Q24 14.5 31 7.5', 2.6), line('M13 23L17 19L20.6 23L24 19L27.4 23L31 19L35 23', 2.4), fine('M13 39H35M4 35.5L9.5 36.5M44 35.5L38.5 36.5'), fill(circle(17, 28.5, 1.2), circle(24, 28.5, 1.2), circle(31, 28.5, 1.2))]);
+add('clothes', 'trousers', 'Trousers', 'jeans pants clothes', [body(round(1.5, [12, 4], [36, 4], [40, 44], [27.5, 44], [24, 19], [20.5, 44], [8, 44])), fine('M12.5 10H35.5M24 10.5V18.5M13 17Q17.5 16.5 18 11M35 17Q30.5 16.5 30 11M9.5 39.5H20M28 39.5H38.5')]);
+add('clothes', 'shorts', 'Shorts', 'summer swim clothes sport', [body(round(1.5, [9, 9], [39, 9], [45, 38], [28, 39], [24, 25], [20, 39], [3, 38])), fine('M9.5 15.5H38.5'), fine('M22 16Q20 21 21.5 23M26 16Q28 21 26.5 23', 1.8), fine('M35.5 17L39.5 37.5M12.5 17L8.5 37.5')]);
+add('clothes', 'dress', 'Dress', 'clothes party skirt', [body(soft([16.5, 4, 1], [19.5, 9.5], [24, 11.5], [28.5, 9.5], [31.5, 4, 1], [34, 13, 1], [30.5, 21, 1], [36, 30], [42, 42.5, 1], [33, 44.5], [24, 44], [15, 44.5], [6, 42.5, 1], [12, 30], [17.5, 21, 1], [14, 13, 1])), fill('M17 19.2H31L30.6 22.8H17.4Z'), fine('M19 28L15.5 40M24 28V40M29 28L32.5 40')]);
+add('clothes', 'baby-suit', 'Babygrow', 'baby clothes romper body', [body(soft([16, 6, 1], [32, 6, 1], [45, 15, 1], [40, 23, 1], [35, 20.5, 1], [36, 31, 1], [28.5, 43, 1], [24, 41], [19.5, 43, 1], [12, 31, 1], [13, 20.5, 1], [8, 23, 1], [3, 15, 1])), line('M17 6.5Q24 14 31 6.5', 2.6), fill(circle(21, 38, 1), circle(24, 38.4, 1), circle(27, 38, 1)), fill(place(HEART, 24, 23.5, 4.6))]);
+add('clothes', 'socks', 'Socks', 'clothes feet pair laundry', [body(soft([26, 7, 1], [38, 7, 1], [38, 25], [40, 32], [33, 40], [26, 40], [24, 34], [27, 27])), body(soft([12, 4, 1], [25, 4, 1], [25, 24], [27, 32], [18, 43], [8, 43], [6, 36], [13, 27])), line('M12.5 10H24.5', 2.4), fill('M6 35.5Q12 35 14.5 43L8 43.5Q4.5 40 6 35.5Z'), fine('M13 16H24.5M13 21H24.5')]);
+add('clothes', 'shoe', 'Trainer', 'sneaker shoe running sport shoes', [body(soft([5, 15, 1], [12, 18], [18, 13, 1], [25, 22], [38, 27.5], [44, 32], [44, 37, 1], [5, 37, 1], [3.5, 26])), black(box(5, 37.5, 39, 3.5, 1.7)), fine('M20 24.5L24 20.5M24 27.5L28.5 23.5M28.5 30L32.5 25.8'), fine('M6 30Q15 33 20 28.5')]);
+add('clothes', 'boot', 'Boot', 'boots shoes rain wellies winter', [body(soft([14, 5, 1], [30, 5, 1], [30, 23], [37, 29], [43, 34], [43, 40, 1], [14, 40, 1], [13, 28])), line('M14 11.5H30', 2.4), black(box(14, 40.5, 12, 3, 1), box(30, 40.5, 13, 3, 1)), fine('M19 20V28')]);
+add('clothes', 'heel', 'High heel', 'shoe lady party', [black(soft([5, 12, 1], [11, 16.5], [21, 28], [33, 32], [44, 37], [44, 41, 1], [28, 41], [17, 34], [11, 27, 1], [9.5, 41, 1], [7, 41, 1], [6, 28])), glint('M27 33.5Q33 35 38 37.5')]);
+add('clothes', 'cap', 'Cap', 'hat baseball summer', [body('M8 32C5 16 14 9 22 9C31 9 37 16 37 27Z'), body(soft([22, 29], [35, 25], [46, 32], [45, 36.5], [33, 33], [8, 33, 1])), fine('M22 10C25 16 25.5 22 24.5 28M22 10C14 15 12 24 12.5 31.5'), fill(circle(22, 8, 2.5))]);
+add('clothes', 'beanie', 'Woolly hat', 'beanie winter knitted cold', [body('M9 32C7 17 15 11 24 11C33 11 41 17 39 32Z'), fine('M16 17L13.5 30M24 13V30M32 17L34.5 30M20 14.5L18.5 30M28 14.5L29.5 30', 1.8), body(box(5.5, 30, 37, 11, 4)), fine('M13 31V40M20.5 31V40M28 31V40M35.5 31V40'), black(star(24, 8, 10, 5.4, 3.6))]);
+add('clothes', 'sun-hat', 'Hat', 'sun summer straw lady', [body(oval(24, 32, 21, 8)), body('M12 31C12 17 17 11 24 11C31 11 36 17 36 31Q24 36 12 31Z'), fill('M12 24.5Q24 30 36 24.5V31Q24 36 12 31Z')]);
+add('clothes', 'scarf', 'Scarf', 'winter knitted warm wool', [body(soft([28, 20, 1], [38, 20, 1], [41, 32], [40, 43, 1], [30, 43, 1], [30, 32])), fine('M31 38.5H40M32 43V46M35 43V46M38 43V46'), body(soft([7, 14], [14, 7], [24, 9], [34, 7], [41, 14], [38, 24], [24, 27], [10, 24])), fine(soft([13, 14.5], [24, 14], [35, 14.5], [32, 18.5], [24, 19.5], [16, 18.5])), body(box(26, 19, 14, 7, 3))]);
+add('clothes', 'mittens', 'Mittens', 'gloves winter warm hands', [body(soft([14, 32, 1], [12, 14], [20, 5.5], [29, 10], [32, 21, 1], [36, 18], [41, 20], [39.5, 27], [31, 33, 1])), black(box(13, 34, 19, 9, 2)), glint('M18 35V42M22.5 35V42M27 35V42', 1.8), fine('M22 13V25M17 16L27 22M27 16L17 22', 1.8)]);
+add('clothes', 'glasses', 'Glasses', 'reading spectacles optician', [body(circle(13, 27, 9), circle(35, 27, 9)), line('M22 25.5Q24 23 26 25.5M4.5 24L8 12.5M43.5 24L40 12.5'), fine('M8.5 25.5Q9.5 22.5 12 22M30.5 25.5Q31.5 22.5 34 22')]);
+add('clothes', 'handbag', 'Handbag', 'bag purse', [line('M14 19C14 5 34 5 34 19'), body(round(4, [9, 18], [39, 18], [43.5, 43], [4.5, 43])), fine('M8 27Q24 34 40 27'), black(circle(24, 30, 1.8))]);
+add('clothes', 'hanger', 'Hanger', 'clothes wardrobe coat', [line('M24 19V16C24 14 29.5 13 29.5 9C29.5 2.5 19 2.5 19 9'), body(round(3, [24, 18], [46, 36], [2, 36])), white(circle(24, 27, 1))]);
+add('clothes', 'ring-gem', 'Diamond ring', 'jewellery wedding engagement jewelry', [body(circle(24, 31, 14)), white(circle(24, 31, 9.5)), line(circle(24, 31, 9.5), 2.4), body(round(1, [16, 4], [32, 4], [37, 10.5], [24, 23], [11, 10.5])), fine('M12 10.5H36M20 10.5L24 21L28 10.5L24 5L20 10.5')]);
+add('clothes', 'necklace', 'Necklace', 'jewellery jewelry pendant', [line('M7 4C7 22 15 30 24 31C33 30 41 22 41 4', 2.6), body(place(HEART, 24, 36, 8)), fine(arc(20.5, 33, 2.3, 185, 260), 1.6)]);
+add('clothes', 'watch', 'Watch', 'wrist time jewellery', [body(round(2, [17, 3], [31, 3], [33.5, 14], [14.5, 14])), body(round(2, [14.5, 34], [33.5, 34], [31, 45], [17, 45])), body(circle(24, 24, 12.5)), black(box(37.5, 23, 1.5, 2, 0.5)), line('M24 16.5V24L29 27', 2.4)]);
+add('clothes', 'hand-wash', 'Hand wash', 'laundry care wash wool delicate', [body(round(1.5, [3, 16], [8.5, 16], [12, 40], [36, 40], [39.5, 16], [45, 16], [40, 44], [8, 44])), line('M9 22Q13 18.5 17 22', 2.6), body(soft([14, 3, 1], [23, 6], [31, 15], [35.5, 22], [32, 26], [25, 30], [18, 27], [11, 13, 1])), fine('M24 20L28.5 25.5M20.5 23L23.5 28')]);
 
-add('kitchen', 'honey', 'Honeycomb', 'honey bee sweet spread', [line(sides(15.3, 15, 6, 9.5) + sides(32.7, 15, 6, 9.5) + sides(24, 30, 6, 9.5), 3.2)]);
-add('kitchen', 'whisk', 'Whisk', 'bake baking mix homemade cooking', [
-  line('M24 4V15', 6), line('M24 16C5 22 6 40 24 44C42 40 43 22 24 16M24 16C16 24 16 38 24 44C32 38 32 24 24 16M24 16V44', 3),
+add('tools', 'wrench', 'Wrench', 'tools tool spanner repair garage', [body(place(soft([-4, -9.5, 1], [-4, -18.5, 1], [-10, -12], [-8.5, -4], [-3.6, 0.5], [-3.6, 17], [0, 21], [3.6, 17], [3.6, 0.5], [8.5, -4], [10, -12], [4, -18.5, 1], [4, -9.5, 1]), 23, 25, 1, 42)), fill(circle(11.5, 37.6, 1.5))]);
+add('tools', 'hammer', 'Hammer', 'tools tool nails workshop repair', [body(place(box(-3.2, -10, 6.4, 32, 3), 22, 26, 1, 40)), body(place(soft([-9, -17.5, 1], [6, -17.5, 1], [16, -11, 1], [6, -8.5, 1], [-9, -8.5, 1]), 22, 26, 1, 40)), fill(place(box(-13.5, -18, 5.5, 10, 1), 22, 26, 1, 40))]);
+add('tools', 'screwdriver', 'Screwdriver', 'tools tool screws repair', [line('M30 30L43 43', 3.6), body(place(soft([-14, -5], [-9, -6.5], [6, -6, 1], [11, -3, 1], [11, 3, 1], [6, 6, 1], [-9, 6.5], [-14, 5]), 21, 21, 1, 45)), fine('M12 16L23 27M16 12L27 23')]);
+add('tools', 'saw', 'Saw', 'tools tool wood', [body(round(1, [15, 14], [45, 28], [45, 33], [15, 33])), fill(...Array.from({ length: 7 }, (_, i) => poly([17 + i * 4, 33], [21 + i * 4, 33], [19 + i * 4, 37.4]))), body(box(3.5, 11, 13.5, 25, 4)), body(box(8, 16.5, 4.5, 13.5, 2))]);
+add('tools', 'drill', 'Drill', 'tools power tool holes', [line('M35 15H46', 2.6), body(box(28.5, 10.5, 7, 9, 1.5)), body(round(3, [5, 7], [29, 7], [29, 23], [18, 23], [21, 39], [10, 39], [8, 23], [5, 21])), black(box(7.5, 38, 17, 5.5, 1.5)), fine('M11 13H21M11 17H17'), fill(circle(21.5, 27.5, 2.2))]);
+add('tools', 'pliers', 'Pliers', 'tools tool wire pincers', [body(...pair(soft([25, 21, 1], [27, 5, 1], [31.5, 10], [31, 19], [28, 24, 1]))), body(...pair(soft([21, 22, 1], [28, 22, 1], [34, 31], [36, 45, 1], [30.5, 45, 1], [28, 34]))), body(circle(24, 23, 4.6)), fill(circle(24, 23, 1.6))]);
+add('tools', 'screw', 'Screws', 'nails bolts nuts small parts hardware', [body('M10 13C10 7 14 4 19 4C24 4 28 7 28 13Z'), body(round(1, [15, 13], [23, 13], [23, 36], [19, 44], [15, 36])), fine('M14 20L24 17M14 26L24 23M14 32L24 29M15.5 37.5L23 35'), body(round(1, ...sides(36, 31, 6, 8.5))), body(circle(36, 31, 3.2))]);
+add('tools', 'nail', 'Nails', 'tacks hardware small parts', [...[[13, 0], [24, 3], [35, 0]].flatMap(([x, y]) => [body(poly([x - 2, 9 + y], [x + 2, 9 + y], [x + 2, 34 + y], [x, 41 + y], [x - 2, 34 + y])), black(box(x - 4, 5.5 + y, 8, 1.6, 0.8))])]);
+add('tools', 'tape-measure', 'Tape measure', 'ruler measuring tools', [body(box(23, 33.5, 22, 7.5, 0.5)), fine('M29 34V37.5M34 34V37.5M39 34V37.5'), body('M4 24C4 13 11 7 20 7C29 7 36 13 36 24V41H8Q4 41 4 37Z'), body(circle(19.5, 23, 7.5)), fill(circle(19.5, 23, 2.4))]);
+add('tools', 'toolbox', 'Toolbox', 'tools repair workshop case', [line('M16 14V11Q16 6 21 6H27Q32 6 32 11V14', 3.2), body(box(4, 14, 40, 28, 3)), line('M4.5 25H43.5', 2.4), black(box(12.5, 22.5, 4, 5.5, 1), box(31.5, 22.5, 4, 5.5, 1)), fine('M20 34H28')]);
+add('tools', 'paint-roller', 'Paint roller', 'decorating painting wall', [line('M37 12H42Q44 12 44 15V20Q44 23 41 23H27Q24 23 24 26V29'), body(box(6, 5, 31, 14, 3)), body(box(20.5, 29, 7, 16, 2.5)), fine('M11 9.5H25'), fill('M8 19H16V25A2.4 2.4 0 0 1 11.2 25V22.5A1.6 1.6 0 0 1 8 22.5Z')]);
+add('tools', 'paint', 'Paint', 'tin can colour decorating', [line(arc(24, 17, 14, 185, 355), 2.4), body('M8 16V40Q8 44 12 44H36Q40 44 40 40V16Z'), body(oval(24, 16, 16, 5)), fill('M13 20.5Q18 22 24 22Q24 33 21 33Q18.5 33 18.5 28Q18.5 25.5 16.5 25.5Q13 25.5 13 20.5Z'), black(circle(31.5, 33, 2.6))]);
+add('tools', 'ladder', 'Ladder', 'garage attic decorating', [line('M15 4L9 45M31 4L37 45', 3.6), line('M14 12H32.3M13 20H33.5M12 28H34.6M10.6 36H35.8', 3)]);
+add('tools', 'cable', 'Cable', 'charger usb lead wire electronics', [line('M13 26V34Q13 42 21 42Q28 42 28 34V16Q28 6 35 6Q42 6 42 14V19', 3), body(box(8, 14, 10, 12, 2)), body(box(10, 5, 6, 9, 0.5)), fill(box(11.8, 7.5, 2.4, 3)), black(box(39.5, 20, 5, 9, 1.5), box(41, 31, 2, 4, 0.5))]);
+add('tools', 'usb', 'USB stick', 'memory data computer backup files', [body(place(box(-6, 9.5, 12, 11, 0.5), 24, 24, 1, 45)), body(place(box(-9, -21, 18, 31, 5), 24, 24, 1, 45)), fill(place(box(-3.6, 13, 2.4, 3), 24, 24, 1, 45), place(box(1.2, 13, 2.4, 3), 24, 24, 1, 45)), fill(circle(33.5, 14.5, 2.9)), fine('M22 26L28 20')]);
+add('tools', 'gear', 'Gear', 'settings cog machine parts engine', [black(round(0.8, ...Array.from({ length: 32 }, (_, i) => at(24, 24, [15, 20, 20, 15][i % 4], -98 + [0, 3, 13, 16][i % 4] + Math.floor(i / 4) * 45)))), white(circle(24, 24, 10)), line(circle(24, 24, 5.6), 2.6)]);
+add('tools', 'magnet', 'Magnet', 'workshop fridge attract', [body(place('M-14 14V-2A14 14 0 0 1 14 -2V14H5V-2A5 5 0 0 0 -5 -2V14Z', 24, 26, 1, 35)), fill(place('M-14 7.5H-5V14H-14ZM5 7.5H14V14H5Z', 24, 26, 1, 35)), fine('M38 4V9M44 12L39.5 13.5M30 3L31.5 7')]);
+add('tools', 'glue', 'Glue', 'adhesive stick craft repair', [body(round(3, [14, 23], [34, 23], [36, 45], [12, 45])), body(round(1, [21, 11], [27, 11], [31, 23], [17, 23])), black(round(1, [22.4, 4], [25.6, 4], [27, 11], [21, 11])), body(box(16.5, 29, 15, 10, 1.5)), fill(place(DROP, 24, 34, 3))]);
+add('tools', 'tape', 'Tape', 'sticky tape roll parcel packing', [body(round(0.5, [18, 34], [45, 34], [43, 38], [45, 42], [18, 42])), body(circle(20, 24, 18)), body(circle(20, 24, 8)), fine(arc(20, 24, 13, 190, 260))]);
+add('office', 'scissors', 'Scissors', 'cut craft sewing office', [
+  body(...pair(soft([22.5, 28, 1], [31, 4.5, 1], [35, 7], [27, 29, 1]))), body(circle(24, 25, 1.4)), line(place(oval(0, 0, 5.5, 6.5), 13.5, 36.5, 1, 35) + place(oval(0, 0, 5.5, 6.5), 34.5, 36.5, 1, -35), 3.4), fill(circle(24, 25, 1.4)),
 ]);
-add('kitchen', 'spoon', 'Spoon', 'wooden cooking stir soup', [fill(oval(24, 13.5, 8.5, 10.5)), line('M24 22V44', 4.6)]);
-add('kitchen', 'teapot', 'Teapot', 'tea hot drink herbal', [
-  fill(oval(23, 30, 15, 12), circle(23, 13, 3)), line('M35 27L45 17', 4.6), line(arc(9, 29, 6.5, 95, 265), 3.4), white(box(11, 19.5, 24, 2.4)),
-]);
-add('kitchen', 'milk', 'Milk', 'carton dairy cream drink', [line('M13 17L24 6L35 17V43H13Z'), line('M13 17H35', 3), fill(place(DROP, 24, 30.5, 5.5))]);
-add('kitchen', 'mortar', 'Mortar', 'spices spice herbs grind pestle seasoning', [
-  fill('M7 21H41C41 33 34 40 24 40C14 40 7 33 7 21Z'), fill(box(16, 40, 16, 4.5, 1.5)), line('M29 18L40 4', 5.5),
-]);
-add('kitchen', 'tin', 'Tin', 'can canned preserved tinned food', [line(box(11, 7, 26, 34, 3)), line('M11 15H37M11 33H37', 3)]);
-add('kitchen', 'glass', 'Glass', 'juice water drink smoothie lemonade straw', [line('M12 8H36L32 43H16Z'), line('M14.5 22H33.5', 3), line('M27 21L33 3', 3)]);
+add('office', 'pencil', 'Pencil', 'pens school office drawing write', [body(place(round(1, [-4.5, -17], [4.5, -17], [4.5, 12], [0, 22], [-4.5, 12]), 25, 23, 1, 45)), fill(place('M-4.5 -17.5Q-4.5 -22 0 -22Q4.5 -22 4.5 -17.5V-14H-4.5Z', 25, 23, 1, 45), place('M-2 17.4L2 17.4L0 22Z', 25, 23, 1, 45)), fine(place('M-4.5 12Q-2.2 9.5 0 12Q2.2 9.5 4.5 12M0 11V-13', 25, 23, 1, 45))]);
+add('office', 'pen', 'Pen', 'biro ink write office school', [body(place(round(1.5, [-4.5, -20], [4.5, -20], [4.5, 9], [1.4, 19], [-1.4, 19], [-4.5, 9]), 24.5, 23, 1, 40)), fill(place('M-4.5 -20H4.5V-3H-4.5Z', 24.5, 23, 1, 40)), line(place('M4.5 -17H7.5V-5', 24.5, 23, 1, 40), 2.2), line('M9.5 42.5Q18 45.5 23 41.5Q27 38 31 42Q34 45 40 42.5', 2)]);
+add('office', 'crayon', 'Crayons', 'colour pencils drawing kids school', [...[[12.5, -14], [24, 0], [35.5, 14]].flatMap(([x, turn], i) => [body(place(round(1.5, [-4.6, -10], [-2, -19], [2, -19], [4.6, -10], [4.6, 18], [-4.6, 18]), x, 25.5, 1, turn)), i === 1 ? fill(place('M-4.6 -4H4.6V12H-4.6Z', x, 25.5, 1, turn)) : fine(place('M-4.6 -4H4.6M-4.6 12H4.6', x, 25.5, 1, turn)), fine(place('M-4.6 -10H4.6', x, 25.5, 1, turn))])]);
+add('office', 'ruler', 'Ruler', 'measure school maths', [body(place(box(-21, -6.5, 42, 13, 1.5), 24, 24, 1, -40)), fine(place('M-15 -6.5V-1M-10 -6.5V-3M-5 -6.5V-1M0 -6.5V-3M5 -6.5V-1M10 -6.5V-3M15 -6.5V-1', 24, 24, 1, -40))]);
+add('office', 'eraser', 'Eraser', 'rubber school pencil', [body(place(box(-16, -8, 32, 16, 3), 25, 21, 1, -35)), fill(place('M-3 -8H13Q16 -8 16 -5V5Q16 8 13 8H-3Z', 25, 21, 1, -35)), glint(place('M4 -3H11', 25, 21, 1, -35)), line('M5 43H30', 2.4), fine('M35 41L38 43M41 38L43.5 40')]);
+add('office', 'book', 'Book', 'books reading school notebook library', [body(round(1, [24, 11], [24, 42], [4, 38], [4, 7]), round(1, [24, 11], [44, 7], [44, 38], [24, 42])), fine('M9.5 14L18.5 16M9.5 20L18.5 22M9.5 26L18.5 28M29.5 16L38.5 14M29.5 22L38.5 20M29.5 28L38.5 26')]);
+add('office', 'notebook', 'Notebook', 'diary journal school spiral', [body(box(9, 4, 31, 40, 3)), fill('M12 5.5H17.5V42.5H12Q10.5 42.5 10.5 41V7Q10.5 5.5 12 5.5Z'), fine('M6 11H12M6 18H12M6 25H12M6 32H12M6 38H12', 2.4), body(box(22, 12, 13, 9, 1)), fine('M23 28H34M23 33H31')]);
+add('office', 'books', 'Stack of books', 'reading school library study', [body(box(5, 33, 36, 9.5, 2)), body(box(9, 23.5, 35, 9.5, 2)), body(box(6, 14, 32, 9.5, 2)), fill('M12 33H18V42.5H12Z', 'M35 23.5H39V33H35Z'), fine('M13 14V23.5M17 14V23.5M23 38H36M14 28.5H29'), body(circle(21, 8.5, 4)), line('M21 5Q21 3 23 2.5', 2)]);
+add('office', 'papers', 'Papers', 'documents paper file letters bills office', [body(round(1.5, [15, 4], [42, 4], [42, 37], [15, 37])), body(round(1.5, [6, 10], [24, 10], [33, 19], [33, 44.5], [6, 44.5])), fill(round(1, [24, 10], [33, 19], [24, 19])), fine('M12 21H19M12 27.5H27M12 33H27M12 38.5H21')]);
+add('office', 'folder', 'Folder', 'files documents archive office', [body('M4 12Q4 8 8 8H18L22 13H38Q42 13 42 17V20H4Z'), body(round(1.5, [15, 11], [37, 11], [37, 30], [15, 30])), fine('M20 16H32'), body(round(2, [3, 20], [45, 20], [42, 41], [6, 41])), black(box(19, 28, 10, 3.5, 1))]);
+add('office', 'binder', 'Ring binder', 'folder files archive office', [body(box(9, 3.5, 30, 41, 2.5)), fine('M18 4V44'), body(box(23, 10, 11, 15, 1)), fine('M26 15H31M26 19.5H31'), fill(circle(13.5, 37, 2.9)), body(circle(28.5, 35.5, 2.6))]);
+add('office', 'clip', 'Paper clip', 'office attach paper', [line(place('M-5 -8V11A5.5 5.5 0 0 0 6 11V-11A8 8 0 0 0 -10 -11V12', 25, 23, 1.05, 35), 3)]);
+add('office', 'push-pin', 'Drawing pin', 'pushpin notice board remember', [line('M20.5 28L7 41.5', 2.6), body(place(soft([-9, 8, 1], [-6, 2], [-5, -6], [-7.5, -13, 1], [7.5, -13, 1], [5, -6], [6, 2], [9, 8, 1]), 27, 21, 1, 45)), black(place(box(-9.5, 7, 19, 1.6, 0.8), 27, 21, 1, 45)), fine(place('M-1.5 -8V1', 27, 21, 1, 45))]);
+add('office', 'magnifier', 'Magnifier', 'search find look zoom', [line('M31 31L42.5 42.5', 5.4), body(circle(19.5, 19.5, 15)), fine(arc(19.5, 19.5, 9.6, 185, 265))]);
+add('office', 'calculator', 'Calculator', 'maths accounts money tax', [body(box(8, 3.5, 32, 41, 4)), fill(box(13, 9, 22, 9, 1.5)), glint('M28 13.5H31.5'), black(...[[16, 25], [24, 25], [32, 25], [16, 32], [24, 32], [32, 32], [16, 39], [24, 39]].map(([x, y]) => box(x - 1.5, y - 1, 3, 2, 0.8))), black(box(30.5, 38, 3, 2, 0.8))]);
+add('office', 'laptop', 'Laptop', 'computer office work notebook pc', [body(box(8, 8, 32, 25, 3)), fine(box(12.5, 12.5, 23, 16, 1)), body('M2.5 34H45.5V36Q45.5 41 41 41H7Q2.5 41 2.5 36Z'), fine('M20 34.5Q20 37 22 37H26Q28 37 28 34.5'), fill(place(HEART, 24, 20.8, 4))]);
+add('office', 'printer', 'Printer', 'print office paper', [body(round(1, [13, 4], [35, 4], [35, 16], [13, 16])), body(box(4, 15, 40, 20, 4)), body(round(1, [12, 27], [36, 27], [36, 44.5], [12, 44.5])), fine('M17 33H31M17 38.5H26'), fill(circle(37, 21, 1.6), circle(31.5, 21, 1.6))]);
+add('office', 'globe', 'Globe', 'world earth geography school travel', [line('M24 39V43M14 44.5H34', 3), line(arc(22, 20, 19.5, -48, 98), 2.4), body(circle(21, 20.5, 14.5)), fill(soft([10, 14], [17, 9], [23, 11], [20, 16], [22, 20], [15, 22], [11, 19]), soft([24, 21], [30, 19], [33.5, 23], [28, 30], [25, 28]), soft([26, 8.6], [31.5, 13], [28, 14]))]);
+add('office', 'graduation', 'Graduation cap', 'school university exam degree mortarboard', [body('M11 23V34C15 40 33 40 37 34V23Z'), body(round(1.5, [24, 8], [46, 19], [24, 30], [2, 19])), line('M24 19L41 23V35', 2), black(round(0.8, [41, 34.5], [43, 41], [39, 41]))]);
+add('office', 'backpack', 'Backpack', 'school bag rucksack satchel', [line('M18 9V7Q18 3 24 3Q30 3 30 7V9', 2.8), body(...pair(box(36, 24, 7.5, 16, 3))), body('M8 23C8 13 14 8.5 24 8.5C34 8.5 40 13 40 23V40Q40 44.5 35.5 44.5H12.5Q8 44.5 8 40Z'), body(box(13.5, 27, 21, 13, 3)), fine('M14 32H34M17 18.5H31'), fill(circle(24, 32.5, 2.4)), fine('M17 18.5V22.5M31 18.5V22.5')]);
+add('office', 'abc', 'Abc blocks', 'letters alphabet school learn toys', [body(round(1, [4, 25], [23, 25], [23, 44], [4, 44]), round(1, [25, 25], [44, 25], [44, 44], [25, 44]), round(1, [14.5, 5], [33.5, 5], [33.5, 24], [14.5, 24])), line('M20 19.5L24 9.5L28 19.5M21.5 16H26.5', 2.4), line('M10 29.5V39.5H14Q18 39.5 18 36.8Q18 34.5 14.5 34.2H10H14Q17 34 17 31.8Q17 29.5 14 29.5Z', 2.2), line('M38.5 32Q37 29.5 34.5 29.5Q30.5 29.5 30.5 34.5Q30.5 39.5 34.5 39.5Q37 39.5 38.5 37', 2.4)]);
+add('office', 'sticky-note', 'Note', 'sticky note remember memo', [body(round(1, [7, 8], [41, 8], [41, 31], [30, 42], [7, 42])), fill(round(1, [41, 31], [30, 42], [30, 31])), fine('M13 18H35M13 24.5H33M13 31H24'), black(circle(24, 7, 2.4)), glint('M23 6.2V6.3', 1.5)]);
+add('office', 'checklist', 'To do list', 'checklist list tasks clipboard', [body(box(8, 7, 32, 37.5, 3)), black(box(17, 4, 14, 5.5, 1.5)), line('M13.5 18L15.5 20L19 15.5M13.5 27L15.5 29L19 24.5M13.5 36L15.5 38L19 33.5', 2.2), fine('M23.5 18H34.5M23.5 27H34.5M23.5 36H31')]);
 
-add('home', 'house', 'House', 'home building address', [fill(poly([24, 4], [45, 22], [40, 22], [40, 43], [8, 43], [8, 22], [3, 22])), white(box(20, 28, 8, 15))]);
-add('home', 'key', 'Key', 'keys lock door spare', [line(circle(13, 24, 8)), line('M21 24H44M37 24V31M43.5 24V30')]);
-add('home', 'storage', 'Storage box', 'box crate container stuff attic cellar', [fill(box(3, 9, 42, 9, 2)), line(box(7, 18, 34, 24, 2)), line('M19 29H29')]);
-add('home', 'book', 'Book', 'books reading school notebook', [line(box(8, 6, 32, 36, 3)), line('M15.5 6V42', 3), line('M22 16H33M22 23H33', 3)]);
-add('home', 'papers', 'Papers', 'documents paper file letters bills office', [line('M10 5H28L38 15V43H10Z'), line('M28 5V15H38', 3), line('M16 25H32M16 33H32', 3)]);
-add('home', 'wrench', 'Wrench', 'tools tool spanner repair garage', [line('M11 37L30 18', 7), fill(circle(34, 14, 10)), cut('M36 12L46 2', 6.5)]);
-add('home', 'hammer', 'Hammer', 'tools tool nails workshop repair', [line('M24 19V43', 6), fill(box(8, 6, 32, 12, 3))]);
-add('home', 'scissors', 'Scissors', 'cut craft sewing office', [
-  line(circle(13, 37, 6)), line(circle(35, 37, 6)), fill(poly([17.5, 32.5], [21.5, 35], [35.5, 5]), poly([30.5, 32.5], [26.5, 35], [12.5, 5])),
+add('kids', 'teddy', 'Teddy', 'bear toy cuddly soft baby', [
+  body(...pair(circle(34, 7.5, 4.6))), body(...pair(soft([31, 27], [39, 24], [43, 29], [38, 35], [32, 35]))), body(twin([24, 23], [33, 26], [36, 35], [31, 43], [24, 44.5])), body(...pair(oval(34.5, 41, 6, 5))), body(twin([24, 4], [32, 7], [35.5, 15], [31, 23], [24, 25])), fill(both(circle(18.8, 13.5, 1.7)), oval(24, 17, 2.4, 1.7)), fine(arc(24, 17.5, 3, 25, 155), 1.8), fill(place(HEART, 24, 33.5, 4)),
 ]);
-add('home', 'bulb', 'Light bulb', 'lamp light idea electric', [line(circle(24, 19, 13)), fill(box(18, 33, 12, 5, 1.5), box(20, 40, 8, 4, 1.5)), line('M20 20L24 26L28 20', 3)]);
-add('home', 'plug', 'Plug', 'power cable charger electric socket', [fill(box(14, 16, 20, 16, 4)), line('M19 16V6M29 16V6'), line('M24 32V44')]);
-add('home', 'battery', 'Battery', 'batteries power charge', [line(box(5, 14, 34, 20, 3)), fill(box(40, 19, 4, 10, 1), box(10, 19, 6, 10), box(19, 19, 6, 10))]);
-add('home', 'shirt', 'Shirt', 'clothes clothing laundry wardrobe', [
-  fill(poly([16, 6], [20, 9.5], [28, 9.5], [32, 6], [45, 14], [40, 23], [35, 20], [35, 43], [13, 43], [13, 20], [8, 23], [3, 14])),
-]);
-add('home', 'pill', 'Pill', 'medicine tablets pharmacy vitamins', [line('M14 34L34 14', 15), cut('M13.5 34.5L21.5 26.5', 8)]);
-add('home', 'first-aid', 'First aid', 'plasters bandage medicine emergency kit', [
-  line(box(5, 13, 38, 29, 4)), line('M18 13V8H30V13', 3.4), fill(box(21, 19, 6, 17), box(15.5, 24.5, 17, 6)),
-]);
-add('home', 'pencil', 'Pencil', 'pens school office drawing write', [['l', 'M13 35L35 13', 9], fill(poly([6, 42], [9.8, 31.8], [16.2, 38.2])), cut('M27.5 13.5L34.5 20.5', 2.2)]);
-add('home', 'snowflake', 'Snowflake', 'freezer frozen cold ice winter snow', [
-  line(rays(24, 24, 6, 0, 21) + around(24, 24, 6, 12, (x, y, turn) => `M${at(x, y, 6.5, turn - 45)}L${x} ${y}L${at(x, y, 6.5, turn + 45)}`), 3.4),
-]);
-add('home', 'camera', 'Camera', 'photos photo pictures', [fill(box(4, 13, 40, 27, 4), box(16, 8, 16, 7, 2)), white(circle(24, 26.5, 8.5)), fill(circle(24, 26.5, 5))]);
-add('home', 'music', 'Music', 'note song audio records', [fill(oval(13, 36, 6.5, 5), oval(34, 32, 6.5, 5)), line('M17.5 35V10L38.5 6V31M17.5 16L38.5 12')]);
-add('home', 'bucket', 'Bucket', 'cleaning clean mop wash', [line('M9 19H39L35 42H13Z'), line(arc(24, 19, 15, 180, 360), 3)]);
-add('home', 'car', 'Car', 'garage vehicle auto keys', [
-  fill('M5 31V24C5 22 6 21 8 21L13 12C14 10 15 9.5 17 9.5H31C33 9.5 34 10 35 12L40 21C42 21 43 22 43 24V31Z'),
-  white(poly([16.5, 13], [22.5, 13], [22.5, 20], [13, 20]), poly([25.5, 13], [31.5, 13], [35, 20], [25.5, 20]), circle(14, 31, 6.5), circle(34, 31, 6.5)),
-  fill(circle(14, 31, 4.5), circle(34, 31, 4.5)),
-]);
-
-add('garden', 'leaf', 'Leaf', 'plant green nature vegan autumn', [fill(place(LEAF, 7, 41, [50, 46], -45)), cut('M13 35L33 15', 2.6), line('M4 44L9 39')]);
-add('garden', 'sprout', 'Sprout', 'seedling grow plant seeds new', [line('M24 44V23'), fill(place(LEAF, 24, 25, 19, -150), place(LEAF, 24, 25, 19, -30)), line('M12 44H36')]);
+add('kids', 'baby-bottle', 'Baby bottle', 'baby milk feeding', [body('M19.5 13C19.5 9 21.5 8.5 21.5 6C21.5 2 26.5 2 26.5 6C26.5 8.5 28.5 9 28.5 13Z'), black(box(15.5, 14, 17, 4, 1.2)), body(round(3, [14, 20], [34, 20], [34, 45], [14, 45])), fill('M15 31Q19.5 28.5 24 31Q28.5 33.5 33 31V41Q33 44 30 44H18Q15 44 15 41Z'), fine('M27 24.5H33M29 28.5H33')]);
+add('kids', 'dummy', 'Dummy', 'pacifier soother baby', [line(circle(24, 37, 7.5), 3), body('M19 18C19 13 16.5 11.5 16.5 8C16.5 1.5 31.5 1.5 31.5 8C31.5 11.5 29 13 29 18Z'), body(soft([4, 23], [12, 18], [24, 19.5], [36, 18], [44, 23], [38, 31], [24, 30], [10, 31])), body(circle(24, 24.5, 3.6)), fill(circle(12, 24, 1.4), circle(36, 24, 1.4))]);
+add('kids', 'pram', 'Pram', 'pushchair stroller buggy baby', [line('M38 23L45 13.5', 3), line('M13 35L10 40M33 35L36 40', 2.4), body('M5 22H39C39 31 33 35.5 26 35.5H18C11 35.5 5 31 5 22Z'), body('M22 22V5C12 5 5 12 5 22Z'), fine('M22 21.5L10 10.5M22 21.5L5.5 18'), body(circle(12, 40, 4.6), circle(33, 40, 4.6)), fill(circle(12, 40, 1.4), circle(33, 40, 1.4)), fill(place(HEART, 22, 28.5, 3.8))]);
+add('kids', 'rattle', 'Rattle', 'baby toy', [body(place(box(-2.2, 9, 4.4, 15, 1), 21, 21, 1, -45)), line(place(circle(0, 27, 4.2), 21, 21, 1, -45), 3), body(circle(20, 20, 13.5)), fill(place('M-13 -3.5Q0 1.5 13 -3.5V3.5Q0 8.5 -13 3.5Z', 20, 20, 1, -45)), fine(place('M-6 -9Q0 -7 6 -9', 20, 20, 1, -45))]);
+add('kids', 'feet', 'Baby feet', 'footprints birth newborn', [black(...pair(soft([34, 17], [40.5, 21], [39, 31], [38, 40], [32, 42], [29, 36], [30, 28], [28.5, 21]))), fill(both(circle(29.6, 11.8, 3.2)), both(circle(35.6, 10, 2.3)), both(circle(40, 11.6, 2)), both(circle(43.4, 14.8, 1.7)))]);
+add('kids', 'duck', 'Rubber duck', 'bath toy baby bird', [body(soft([8, 26], [16, 28], [22, 25], [21, 21, 1], [36, 20, 1], [36, 26], [44, 31], [40, 42], [24, 44], [10, 40])), body(circle(29, 14, 10)), body(soft([38, 11.5, 1], [45.5, 12.5], [45.5, 17], [37.5, 19, 1])), fill(circle(31, 11, 2)), fine('M16 33Q19 39.5 27 38Q31 36.5 30 32')]);
+add('kids', 'train', 'Toy train', 'train toy railway engine', [body(box(26, 8, 17, 26, 2)), body(box(30.5, 13, 8.5, 8, 1)), body(box(6, 18, 21, 16, 3)), black(round(1, [11, 17], [12, 10.5], [9.5, 6], [19.5, 6], [17, 10.5], [18, 17])), line('M4 34.5H45', 3), body(circle(12, 38.5, 5), circle(24, 38.5, 5), circle(36.5, 38, 6)), fill(circle(12, 38.5, 1.5), circle(24, 38.5, 1.5), circle(36.5, 38, 1.8)), fine('M12 24H21M12 28.5H21')]);
+add('kids', 'kite', 'Kite', 'toy wind fly autumn', [body(round(1, [31, 3], [43, 15], [29, 33], [16, 17])), fill(poly([31, 4], [30, 16], [17.5, 17]), poly([30, 16], [41.5, 15], [29.3, 31.5])), line('M31 4L29 32M16.5 17L42 15', 2), line('M28 33Q20 33 21 39Q21.5 45 12 42Q7 40 4 43', 2), line('M18.5 36.5L24.5 38.5M10.5 39L8.5 44.5', 2.6)]);
+add('kids', 'beach-ball', 'Beach ball', 'toy play water summer', [body(circle(24, 24, 20)), fill('M20 13Q30 14 38 9.5A20 20 0 0 1 43.6 20Q32 23 22 17.5Z', 'M18.5 19Q18 32 27 43.5A20 20 0 0 1 13 40.6Q9.5 27 15 17Z', 'M14.5 14L5 17Q9 7.5 18 5Z'), body(circle(18.5, 16, 3.4))]);
+add('kids', 'spinning-top', 'Spinning top', 'toy play', [line('M24 13V5', 3.4), fill(circle(24, 4.5, 2.8)), body(soft([6, 22], [14, 15], [24, 13], [34, 15], [42, 22], [36, 32], [24, 45, 1], [12, 32])), fill('M5.6 20.5Q24 28 42.4 20.5L41 26.5Q24 34 7 26.5Z'), fine('M13 35Q24 39 35 35')]);
+add('kids', 'puzzle', 'Puzzle', 'jigsaw piece game toy', [body('M7 15H17.5C14 9 17 4.5 21.5 4.5C26 4.5 29 9 25.5 15H36V25C42 21.5 45.5 25 45.5 29.5C45.5 34 42 37.5 36 34V44.5H7V34C13 37.5 16.5 34 16.5 29.5C16.5 25 13 21.5 7 25Z')]);
+add('kids', 'rocking-horse', 'Rocking horse', 'toy horse nursery', [line('M4 36Q24 50 44 36', 3), line('M15 30L12 40M33 30L36 40', 3.4), body(soft([8, 21], [14, 19], [23, 21], [29, 18], [31, 9], [37, 5, 1], [38, 9], [45, 14], [43.5, 18.5], [37.5, 18], [37, 27], [33, 32], [14, 32], [9, 28])), black(soft([30, 6, 1], [35, 7], [31, 14], [29.5, 20], [26, 17], [28, 10])), line(curve([8, 21], [4, 23], [4.5, 30]), 3.2), fill(circle(38, 12, 1.4)), body('M18 19.5H27V26Q22.5 29 18 26Z')]);
+add('kids', 'cot', 'Cot', 'crib baby bed nursery', [line('M6 8V44M42 8V44', 3.4), body(box(6, 28, 36, 9, 1)), body(box(6, 14, 36, 3.5, 1)), line('M12.5 18V28M18.3 18V28M24 18V28M29.7 18V28M35.5 18V28', 2.2), fill(circle(6, 7, 2.9), circle(42, 7, 2.9)), fill(place(HEART, 24, 32.8, 3))]);
+add('kids', 'castle', 'Castle', 'toy princess knight tower', [body(...pair(box(33, 18, 11, 26, 0.5))), body(...pair(round(0.8, [38.5, 5], [45, 18], [32, 18]))), body(poly([15, 21], [19, 21], [19, 25], [22, 25], [22, 21], [26, 21], [26, 25], [29, 25], [29, 21], [33, 21], [33, 44], [15, 44])), fill('M20 44V37Q20 32.5 24 32.5Q28 32.5 28 37V44Z'), fill(both(box(37, 24, 3, 6, 1.4))), line('M24 21V10', 2), black(poly([24.5, 10.5], [31, 12.7], [24.5, 15]))]);
+add('kids', 'spade', 'Bucket and spade', 'sand beach play summer toy', [line('M35 4L30.5 27', 3), line('M31.5 3.5L38.5 5', 3), body(soft([28.5, 25, 1], [34.5, 26, 1], [35, 34], [30.5, 41], [27, 33])), line(arc(17, 21, 10.5, 180, 360), 2.4), body(round(2, [5, 20], [29, 20], [26, 43], [8, 43])), body(starry(17, 32, 5.6, 0.6)), line('M4 45H44', 2)]);
+add('kids', 'skittles', 'Skittles', 'bowling game pins ball', [body(...pair(place(twin([24, 5], [28, 8], [27.5, 15], [31, 26], [28.5, 40, 1], [24, 40.5]), 10, 0))), body(twin([24, 3], [28.5, 6.5], [27.7, 14], [31.5, 27], [29, 43, 1], [24, 43.5])), fill('M20.7 11.5H27.3L27.8 15.5H20.2Z'), body(circle(37, 38, 7)), fill(circle(35, 35.5, 1), circle(38.5, 35, 1), circle(37.5, 38.2, 1))]);
+add('garden', 'leaf', 'Leaf', 'plant green nature vegan autumn', [line('M5 43L14 34', 3.2), body(soft([10, 38, 1], [9, 22], [20, 10], [42, 6, 1], [38, 28], [26, 39])), fine('M13 35L32 16M19.5 28.5L19.5 19M25.5 22.5L25.5 14.5M19.5 28.5L29 28.5M25.5 22.5L34.5 22.5')]);
+add('garden', 'sprout', 'Sprout', 'seedling grow plant seeds new', [line('M24 41V22'), body(place(soft([0, 0, 1], [8, -8], [19, -6, 1], [14, 4]), 24, 24, 1, -8), mirror(place(soft([0, 0, 1], [8, -8], [19, -6, 1], [14, 4]), 24, 20, 1, -8))), fine('M28 21.5L36 17.5M20 17.5L12 13.5'), body(soft([6, 43, 1], [14, 37], [24, 35.5], [34, 37], [42, 43, 1])), fill(circle(17, 40.2, 1), circle(24, 39, 1), circle(31, 40.2, 1))]);
 add('garden', 'plant', 'Pot plant', 'houseplant flowerpot indoor', [
-  fill(place(LEAF, 24, 25, 21, -90), place(LEAF, 24, 25, 19, -142), place(LEAF, 24, 25, 19, -38)), fill(box(11, 24, 26, 6, 1.5), poly([13, 29], [35, 29], [32, 44], [16, 44])),
+  body(place(LEAF, 24, 27, 24, -90), place(LEAF, 23, 28, 21, -148), place(LEAF, 25, 28, 21, -32)), fine('M24 26V12M20 26L11 20.5M28 26L37 20.5'), body(round(2, [12, 30], [36, 30], [32.5, 44.5], [15.5, 44.5])), body(box(9.5, 25.5, 29, 6.5, 1.5)), fill('M14.2 36.5H33.8L33 40H15Z'),
 ]);
+add('garden', 'monstera', 'Monstera', 'houseplant leaf tropical jungle', [line('M24 34V46'), body(soft([24, 9, 1], [33, 5], [42, 13], [43, 23], [36, 24.5, 1], [41.5, 29], [35, 37], [31, 32, 1], [29.5, 40], [24, 42, 1], [18.5, 40], [17, 32, 1], [13, 37], [6.5, 29], [12, 24.5, 1], [5, 23], [6, 13], [15, 5])), fine('M24 12V41M24 21L34.5 14M24 21L13.5 14M24 30L32 25.5M24 30L16 25.5'), fill(both(place(ROUND, 30.5, 21.5, [2.3, 1.2], -30)))]);
+add('garden', 'succulent', 'Succulent', 'cactus houseplant pot', [body(...[-90, -150, -30, -122, -58].map((turn, i) => place(LEAF, 24, 27, i < 3 ? [19, 23][i ? 0 : 0] : 22, turn))), body(place(LEAF, 24, 28, 15, -90), place(LEAF, 24, 28, 14, -130), place(LEAF, 24, 28, 14, -50)), body('M10 27H38C38 37 34 44 24 44C14 44 10 37 10 27Z'), fine('M12 33L16 30L20 34L24 30L28 34L32 30L36 33')]);
+add('garden', 'cactus', 'Cactus', 'succulent desert plant', [body('M30 30H34C38.5 30 41 27.5 41 23V18.5A3.2 3.2 0 0 0 34.6 18.5V21.5Q34.6 23.5 32.6 23.5H30Z', 'M18 26H15C10 26 7.5 23.5 7.5 19V15.5A3.2 3.2 0 0 1 13.9 15.5V17.5Q13.9 19.5 15.9 19.5H18Z'), body('M17 35V11C17 1.5 31 1.5 31 11V35Z'), fine('M24 8V12M24 17V21M24 26V30M21 13V16M27 13V16M21 22V25M27 22V25'), body(round(2, [13, 34], [35, 34], [32.5, 45], [15.5, 45])), fill(circle(28.5, 5, 2.9))]);
+add('garden', 'flower', 'Flower', 'daisy blossom bloom spring', [body(...around(24, 24, 6, 12, (x, y) => circle(x, y, 7.2)).split(/(?=M)/)), body(circle(24, 24, 6.6)), fill(circle(24, 24, 3.2))]);
+add('garden', 'daisy', 'Daisy', 'flower blossom spring meadow', [line('M24 24V45.5'), body(place(LEAF, 24, 42, 15, -28)), body(...around(24, 17, 10, 9.6, (x, y, turn) => place(ROUND, x, y, [5.4, 2.6], turn)).split(/(?=M)/)), black(circle(24, 17, 3.4)), glint(arc(24, 17, 2.4, 190, 270), 1.6)]);
 add('garden', 'tulip', 'Tulip', 'flower spring bulb bloom', [
-  line('M24 45V25'), fill(place(LEAF, 24, 43, 17, -145), place(LEAF, 24, 43, 17, -35)), fill('M13 8L18.5 13L24 6L29.5 13L35 8V17C35 23 30 27 24 27C18 27 13 23 13 17Z'),
+  line('M24 45V25'), body(soft([24, 44, 1], [29, 34], [39, 26, 1], [38, 38]), soft([24, 44, 1], [19, 36], [10, 30, 1], [11, 40])), body(twin([24, 7, 1], [27.5, 11.5, 1], [34, 5, 1], [35, 18], [30, 26], [24, 27.5])), fine('M18.5 9Q15.5 18 22 26.5M29.5 9Q32.5 18 26 26.5'),
 ]);
-add('garden', 'tree', 'Tree', 'wood forest garden nature', [fill(circle(24, 13, 10), circle(15, 22, 9.5), circle(33, 22, 9.5), box(21, 28, 6, 17, 1))]);
-add('garden', 'cactus', 'Cactus', 'succulent desert plant', [line('M24 44V11', 9), line('M11 19V26Q11 31 16 31H24', 5.5), line('M37 14V21Q37 26 32 26H24', 5.5), line('M10 44H38')]);
-add('garden', 'watering-can', 'Watering can', 'water garden plants care', [fill(box(12, 20, 22, 22, 3)), line('M34 36L44 21'), line('M40 17L47 23'), line(arc(12, 30, 8, 90, 270))]);
-add('garden', 'drop', 'Drop', 'water liquid oil rain wet', [fill(place(DROP, 24, 25, 20)), cut(arc(24, 30, 9, 100, 160), 2.6)]);
+add('garden', 'rose', 'Rose', 'flower love bloom romantic', [line('M24 27V46'), body(place(LEAF, 24, 42, 16, -35), place(LEAF, 24, 38, 15, 212)), body(twin([24, 4], [34, 6], [38, 15], [34, 26], [24, 30])), line(curve([24, 17], [26, 14.5], [22, 13], [20, 18], [25, 21.5], [30.5, 16], [26.5, 8.5], [17.5, 9], [14, 16.5]), 2.2), fine('M14.5 20Q18 27 26 26.5Q32 26 34.5 20.5')]);
+add('garden', 'sunflower', 'Sunflower', 'flower summer seeds', [line('M24 26V46'), body(place(LEAF, 24, 43, 17, -30), place(LEAF, 24, 41, 16, 208)), black(round(0.8, ...Array.from({ length: 24 }, (_, i) => at(24, 18, i % 2 ? 11 : 15.4, i * 15)))), white(circle(24, 18, 9.6)), body(circle(24, 18, 7.4)), fine('M19.5 15.5L26.5 23M22 12.5L29.5 20M28.5 15.5L21.5 23M26 12.5L18.5 20', 1.5)]);
+add('garden', 'lavender', 'Lavender', 'flower herb scent soap purple', [fine('M24 46V14M24 40Q14 34 12 20M24 40Q34 34 36 20', 2.2), black(...[[24, 6], [21, 11], [27, 11], [21, 16.5], [27, 16.5], [21.4, 22], [26.6, 22]].map(([x, y]) => oval(x, y, 1.5, 1.9)), ...[[9.6, 11], [8.2, 16], [13, 15], [9.8, 21], [14.4, 20.4]].flatMap(([x, y]) => pair(oval(x, y, 1.3, 1.7)))), line('M19.5 39H28.5', 3)]);
+add('garden', 'bouquet', 'Bouquet', 'flowers bunch gift wedding mother day', [body(circle(12, 15, 6), circle(36, 15, 6), circle(24, 9, 6.5)), body(circle(17.5, 21, 5.5), circle(30.5, 21, 5.5)), black(circle(12, 15, 1.2), circle(36, 15, 1.2), circle(24, 9, 1.5), circle(17.5, 21, 1), circle(30.5, 21, 1)), body(round(1, [6, 22], [24, 31], [42, 22], [31, 45], [17, 45])), line('M17.5 37.5H30.5', 2.6), fine('M24 31.5V37'), fine('M24 38Q18 41 20 44M24 38Q30 41 28 44')]);
+add('garden', 'seeds', 'Seeds', 'seed packet sow grow', [body(round(1, [9, 5], [39, 5], [39, 44], [9, 44])), fill('M10 6H38V13.5L35.2 11.5L32.4 13.5L29.6 11.5L26.8 13.5L24 11.5L21.2 13.5L18.4 11.5L15.6 13.5L12.8 11.5L10 13.5Z'), line('M24 38V28', 2.4), fill(place(LEAF, 24, 30.5, 11, -35), place(LEAF, 24, 30.5, 11, -145)), fine('M15 38.8H33')]);
 add('garden', 'herb', 'Herbs', 'basil mint parsley sprig tea spice', [
-  line('M24 45V10', 3), fill(...[38, 28, 18].flatMap((y) => [place(LEAF, 24, y, 13, -150), place(LEAF, 24, y, 13, -30)]), place(LEAF, 24, 13, 11, -90)),
+  line('M24 46V11', 2.4), body(...[41, 31.5, 22].flatMap((y, i) => pair(place('M0 0C.2 -.45 .7 -.48 1 -.1C.85 .35 .3 .4 0 0Z', 24.5, y, 17 - i * 2, -30)))), body(place(LEAF, 24, 14, 11.5, -90)), fine(both('M28 38.5L34 35.5M28 29.5L33 27M27.5 20.5L31.5 18')),
 ]);
-add('garden', 'seeds', 'Seeds', 'seed packet sow grow', [line(box(11, 6, 26, 36, 2)), line('M11 14H37', 3), line('M24 36V25', 3), fill(place(LEAF, 24, 27, 9.5, -150), place(LEAF, 24, 27, 9.5, -30))]);
-add('garden', 'clover', 'Clover', 'luck lucky shamrock', [
-  line('M27 24Q32 36 40 44', 3.4), fill(around(24, 21, 4, 10.5, (x, y, turn) => place(HEART, x, y, 7.5, turn + 90)), circle(24, 21, 4.5)),
+add('garden', 'tree', 'Tree', 'wood forest garden nature', [body(round(1, [20, 27], [28, 27], [29, 41], [32, 44.5], [16, 44.5], [19, 41])), puff([14, 23, 7.5], [34, 23, 7.5], [16.5, 14, 7.5], [31.5, 14, 7.5], [24, 10, 7.5], [24, 23, 8]), white(circle(24, 17, 6)), fine('M16 15.5Q18 12.5 21 13.5M29 19Q32 17 34 20M17.5 24.5Q20 22 23 24')]);
+add('garden', 'fir', 'Fir tree', 'pine conifer forest wood christmas', [black(box(22, 40, 4, 4.5, 0.5)), body(round(1.5, [24, 21], [41, 40], [7, 40])), body(round(1.5, [24, 12], [37.5, 28], [10.5, 28])), body(round(1.5, [24, 3], [34, 16.5], [14, 16.5])), fine('M19 35.5L22 32.5M29 35.5L26.5 33M20 23.5L22.5 21')]);
+add('garden', 'autumn-leaf', 'Autumn leaf', 'maple oak fall forest', [line('M24 36V46'), body(twin([24, 3, 1], [27.5, 12, 1], [33, 8.5, 1], [32.5, 18, 1], [40, 14, 1], [39.5, 20, 1], [45, 23.5, 1], [37, 30, 1], [38, 34.5, 1], [28, 34, 1], [24, 37, 1])), fine('M24 11V35M24 30L36 21.5M24 30L12 21.5')]);
+add('garden', 'acorn', 'Acorn', 'autumn oak forest nut', [line('M24 9Q24 5 27.5 3', 3), body(twin([24, 20], [35.5, 20, 1], [35, 31], [29, 40], [24, 45, 1])), black('M8.5 20C8.5 12 15 8 24 8C33 8 39.5 12 39.5 20Q24 24 8.5 20Z'), glint('M14 17L18 13M21 19.5L27 12M29.5 19.5L34 14', 1.6), fine('M17.5 26Q17.5 32 21 36')]);
+add('garden', 'mushroom', 'Mushroom', 'toadstool forest fungi autumn', [body(soft([18, 26, 1], [30, 26, 1], [30.5, 35], [33, 43], [24, 45], [15, 43], [17.5, 35])), body('M4 26.5C4 12 13 4.5 24 4.5C35 4.5 44 12 44 26.5Q24 33 4 26.5Z'), black(circle(24, 13, 3.2), circle(13, 20, 2.4), circle(35, 20, 2.4)), fine('M21.5 34V39M26.5 33V37')]);
+add('garden', 'clover', 'Clover', 'luck lucky shamrock four leaf', [
+  line('M25 25Q31 36 39 44', 3), body(...[45, 135, 225, 315].map((turn) => { const [x, y] = at(23, 21, 11, turn); return place(HEART, x, y, 9.2, turn + 90); })), fine([45, 135, 225, 315].map((turn) => `M${at(23, 21, 5, turn)}L${at(23, 21, 13, turn)}`).join('')),
 ]);
+add('garden', 'watering-can', 'Watering can', 'water garden plants care', [line('M14 20C13 6 32 6 31 20', 3), line(arc(12, 29, 7.5, 95, 285), 3), body(round(1, [32, 36], [42, 15], [45, 17], [34, 41])), body(round(2, [11, 19], [33, 19], [35, 43.5], [9, 43.5])), body(place(box(-6.2, -2, 12.4, 4, 1.4), 41.5, 14, 1, 32)), fill(place(LEAF, 22, 38, 12, -140), place(LEAF, 22, 38, 12, -40)), fine('M22 39V31')]);
+add('garden', 'trowel', 'Trowel', 'garden tools spade shovel dig', [body(place(box(-3, -22, 6, 15, 3), 24, 24, 1, 45)), line(place('M0 -6V2', 24, 24, 1, 45), 3.4), body(place(soft([-6.5, 2, 1], [6.5, 2, 1], [6.5, 12], [0, 23, 1], [-6.5, 12]), 24, 24, 1, 45)), fine(place('M0 7V16', 24, 24, 1, 45))]);
+add('garden', 'wheelbarrow', 'Wheelbarrow', 'garden soil compost', [line('M44 14L16 36M30 33L33 43', 3.2), puff([15, 14, 4], [23, 11.5, 5], [31, 14.5, 4]), body(round(2, [5, 15], [39, 15], [31, 32], [14, 32])), body(circle(12.5, 38, 6)), fill(circle(12.5, 38, 1.9)), line('M40.5 14H46', 3.2)]);
+add('garden', 'birdhouse', 'Bird house', 'garden bird nest box spring', [line('M24 38V46'), body(round(1, [10, 18], [24, 10], [38, 18], [36, 38], [12, 38])), line('M4 20.5L24 5L44 20.5', 3.6), fill(circle(24, 22, 4.4)), line('M24 31.5V32.5', 3.4), fine('M16.5 34H19M29 34H31.5')]);
+add('garden', 'greenhouse', 'Greenhouse', 'garden glass vegetables grow', [body(round(1, [24, 5], [43, 17], [43, 43.5], [5, 43.5], [5, 17])), fine('M5.5 17.5H42.5M24 6V17M14.5 11.5V43M33.5 11.5V43M6 30H14M34 30H42'), body(box(18, 24, 12, 19.5, 1)), fill(place(LEAF, 10, 42, 9, -120), place(LEAF, 10, 42, 9, -60), place(LEAF, 38, 42, 9, -120), place(LEAF, 38, 42, 9, -60)), fill(circle(27, 34, 1))]);
+add('garden', 'branch', 'Branch', 'twig leaves olive laurel sprig', [line(curve([7, 43], [18, 31], [30, 20], [40, 6]), 2.4), body(...[[13, 37, -5], [13, 37, -100], [20, 29.5, -8], [20, 29.5, -100], [27, 22.5, -10], [27, 22.5, -102], [34, 15, -20], [34, 15, -112]].map(([x, y, turn]) => place(LEAF, x, y, 12.5, turn))), body(place(LEAF, 38, 9.5, 10, -58))]);
 
+add('sky', 'sun', 'Sun', 'sunny summer day weather warm', [line(rays(24, 24, 8, 15.5, 21) , 3.2), fine(rays(24, 24, 8, 15.5, 18, -67.5), 2.6), body(circle(24, 24, 10)), fine(arc(24, 24, 6, 185, 262))]);
+add('sky', 'sun-face', 'Happy sun', 'sunny summer face kawaii weather', [black(round(1, ...Array.from({ length: 24 }, (_, i) => at(24, 24, i % 2 ? 15 : 20.5, i * 15)))), white(circle(24, 24, 12.8)), face(24, 23, 5.5, 'white', 1.1), fill(both(oval(14.6, 26.6, 1.8, 1.1)))]);
+const cloud = (x, y) => place('M10 27C4 27 1.5 23 1.5 19C1.5 14.5 5 11.5 9 11.5C10 5.5 14.5 2 20 2C25.5 2 29.5 5 31 10C37 9.5 40.5 13.5 40.5 18.5C40.5 23.5 37 27 32 27Z', x, y);
+add('sky', 'sun-cloud', 'Sun and cloud', 'weather partly cloudy', [line(rays(18, 18, 8, 12.5, 16.5, -90), 2.8), body(circle(18, 18, 8.5)), body(place(cloud(0, 0), 13, 21.5, 0.79))]);
+add('sky', 'cloud', 'Cloud', 'sky weather soft dream', [body(cloud(3, 10)), fine('M14.5 25Q15.5 18.5 21 17.5M34 24.5Q34 21.5 37 21')]);
+add('sky', 'cloud-face', 'Happy cloud', 'sky weather face kawaii dream', [body(cloud(3, 10)), face(23.5, 27, 6.5, 'white', 1.1), fill(both(oval(12.5, 30.4, 1.8, 1.1)))]);
+add('sky', 'rain', 'Rain', 'weather cloud wet drops', [body(cloud(3, 3)), black(place(DROP, 13, 38, 2.6), place(DROP, 24, 41, 2.6), place(DROP, 35, 38, 2.6))]);
+add('sky', 'storm', 'Thunderstorm', 'weather lightning cloud', [body(cloud(3, 3)), body(round(0.6, [26, 22], [15, 35], [22.5, 35], [19, 46], [32.5, 31], [25, 31], [30, 22]))]);
+add('sky', 'snow-cloud', 'Snow', 'weather winter cloud cold', [body(cloud(3, 3)), fine([[13, 38], [24, 41], [35, 38]].map(([x, y]) => rays(x, y, 6, 0, 3.8)).join(''), 1.8)]);
+add('sky', 'snowflake', 'Snowflake', 'freezer frozen cold ice winter snow', [
+  line(rays(24, 24, 6, 0, 20) + around(24, 24, 6, 12.5, (x, y, turn) => `M${at(x, y, 6.5, turn - 45)}L${x} ${y}L${at(x, y, 6.5, turn + 45)}`), 2.8), body(round(0.5, ...sides(24, 24, 6, 5))),
+]);
+add('sky', 'moon', 'Moon', 'night sleep crescent', [body('M28 4.5A20 20 0 1 0 43.5 31A17 17 0 0 1 28 4.5Z'), fill(circle(14, 22, 2.2), circle(20, 33.5, 2.8), circle(12.5, 30.5, 1.3)), fill(place(SPARK, 37, 14, 6.5))]);
+add('sky', 'night', 'Night', 'moon stars sleep dream', [black('M25 5.5A17.5 17.5 0 1 0 38 30A15 15 0 0 1 25 5.5Z'), glint(arc(21, 23, 12, 140, 215)), fill(place(SPARK, 38, 13, 8), place(SPARK, 29.5, 21, 4.5), place(SPARK, 41, 25, 3.6))]);
+add('sky', 'rainbow', 'Rainbow', 'sky colour arc hope', [line(arc(24, 33, 19.5, 180, 360) + arc(24, 33, 14, 180, 360) + arc(24, 33, 8.5, 180, 360), 2.8), puff([6, 36.5, 3.6], [12.5, 34, 5], [19, 37, 3.6], [29, 37, 3.6], [35.5, 34, 5], [42, 36.5, 3.6])]);
+add('sky', 'wind', 'Wind', 'weather storm air autumn', [line('M4 18H27C34 18 34 7 27.5 7C23.5 7 22 10 23.5 13M4 25H38C46.5 25 46 13 39 13.5M9 32H31C38.5 32 38 43 31.5 43C27.5 43 26 40 27.5 37')]);
+add('sky', 'drop', 'Drop', 'water liquid oil rain wet', [body(twin([24, 4, 1], [32, 16], [38.5, 29], [33, 41], [24, 44.5])), fine('M16 30.5Q17 37 23 38.5')]);
+add('sky', 'wave', 'Wave', 'sea ocean water beach surf', [body(soft([3, 41, 1], [6, 24], [17, 11], [31, 9.5], [40, 18], [38, 25, 1], [32, 19.5], [25.5, 24], [27, 32], [35, 36], [45, 35, 1], [45, 41, 1])), fine('M11 35Q11.5 22 22 16.5M18.5 36Q17 27.5 20 24M27 38Q30 39.5 34 39.5'), fill(circle(41, 10, 1.4), circle(36, 5.5, 1.1))]);
+add('sky', 'sunset', 'Sunset', 'sunrise sea holiday horizon evening', [line(rays(24, 30, 12, 16, 21).split(/(?=M)/).filter((_, i) => i < 4 || i > 8).join(''), 2.8), body('M12.5 30A11.5 11.5 0 0 1 35.5 30Z'), line('M3 30.5H45M9 36.5H39M15 42.5H33', 2.8)]);
 add('gifts', 'gift', 'Gift', 'present birthday christmas parcel wrapped', [
-  fill(box(7, 22, 34, 22, 2), box(4, 13, 40, 8, 2)), white(box(21.5, 13, 5, 31)), line(both('M24 13C14 13 10 4 16 4C20 4 23 9 24 13'), 3.4),
+  body(box(7, 21, 34, 23.5, 2)), fill(box(20.5, 21, 7, 23)), body(box(4, 13.5, 40, 8.5, 2)), fill(box(20.5, 14, 7, 8)), body(...pair('M24 13.5C26 8 30 2.5 35 3.5C41 5 38.5 13 32 13.5Z')), black(box(22, 11.5, 4, 2.5, 1)), fine('M12 28.5V37'),
 ]);
-add('gifts', 'gift-tag', 'Gift tag', 'for you from label present', [fill(poly([4, 24], [16, 8], [44, 8], [44, 40], [16, 40])), white(circle(13.5, 24, 3), place(HEART, 31, 24.5, 8))]);
+add('gifts', 'gift-tag', 'Gift tag', 'for you from label present', [line('M11 24C4 20 2 12 6 5M11 24C6 26 3 30 3 35', 2), body(round(2.5, [6, 24], [17, 10], [45, 10], [45, 38], [17, 38])), fill(circle(14, 24, 2.4)), fill(place(HEART, 31, 24.5, 6.4))]);
+add('gifts', 'gift-bag', 'Gift bag', 'present shopping bag party', [line('M17 15V11Q17 4 24 4Q31 4 31 11V15', 2.6), body(round(1, [8, 14], [40, 14], [42, 44.5], [6, 44.5])), black(place(HEART, 24, 29.5, 7.5)), glint(arc(21, 26.5, 2.3, 185, 262), 1.6), fill(circle(17, 18.5, 1.3), circle(31, 18.5, 1.3))]);
 add('gifts', 'rosette', 'Rosette', 'award prize best winner quality', [
-  fill(both('M15 27L23 31L19 46L15.5 40L10 43Z')), fill(star(24, 18, 12, 15.5, 12.5)), white(star(24, 18, 5, 8, 3.5)),
+  body(...pair(round(0.8, [26, 28], [34, 25], [39, 43], [33, 40.5], [29.5, 45.5]))), body(round(1.6, ...Array.from({ length: 28 }, (_, i) => at(24, 18, i % 2 ? 12.4 : 15.6, (i * 360) / 28)))), fine(circle(24, 18, 9.4), 1.8), fill(starry(24, 18.5, 6.6, 0.5)),
 ]);
-add('gifts', 'yarn', 'Yarn', 'wool knitting crochet knit', [line(circle(22, 24, 16)), line('M9 17Q22 22 31 9M7 27Q24 30 37 18M12 36Q26 36 38 26', 3), line('M33 37Q40 44 46 40', 3)]);
-add('gifts', 'button', 'Button', 'sewing sew clothes haberdashery', [line(circle(24, 24, 18)), fill(circle(19, 19, 3), circle(29, 19, 3), circle(19, 29, 3), circle(29, 29, 3))]);
-add('gifts', 'spool', 'Thread', 'sewing sew spool needle', [fill(box(10, 6, 28, 7, 2), box(10, 35, 28, 7, 2)), line(box(15, 13, 18, 22), 3), line('M15 20H33M15 27H33', 3)]);
-add('gifts', 'candle', 'Candle', 'wax scented light cosy', [fill(box(15, 22, 18, 22, 2), place(DROP, 24, 9.5, 7)), line('M24 17V22', 2.4), line('M8 44H40')]);
-add('gifts', 'soap', 'Soap', 'bath bubbles wash handmade clean', [line(box(5, 23, 30, 19, 6)), line(circle(37, 13, 6), 3), line(circle(24, 10, 3.5), 3), fill(circle(43, 26, 2.2))]);
+add('gifts', 'yarn', 'Yarn', 'wool knitting crochet knit', [line('M33 36Q36 44 41 42Q45 40 45.5 44.5', 2.4), line('M39 4L26 17M44 9L31 21', 2.8), fill(circle(39.4, 3.8, 2.5), circle(44.4, 8.8, 2.5)), body(circle(20.5, 26, 16)), fine('M8.5 16Q22 20 31.5 13.5M5 23Q20 28 35 19M5 30.5Q22 35.5 36.5 25M9 37Q22 41.5 35 32.5'), fine('M17 11Q11 25 15 40.5')]);
+add('gifts', 'knitting', 'Knitting', 'wool knit needles handmade scarf', [line('M7 7L30 17M41 7L18 17', 3), black(circle(6.5, 6.6, 1.5), circle(41.5, 6.6, 1.5)), body(round(1, [9, 17], [39, 17], [39, 43], [9, 43])), line('M13 21L16.5 25.5L20 21M20.5 21L24 25.5L27.5 21M28 21L31.5 25.5L35 21M13 28L16.5 32.5L20 28M20.5 28L24 32.5L27.5 28M28 28L31.5 32.5L35 28M13 35L16.5 39.5L20 35M20.5 35L24 39.5L27.5 35M28 35L31.5 39.5L35 35', 2.2)]);
+add('gifts', 'button', 'Button', 'sewing sew clothes haberdashery', [body(circle(24, 24, 20)), fine(circle(24, 24, 14.5)), fill(circle(19.4, 19.4, 2.7), circle(28.6, 19.4, 2.7), circle(19.4, 28.6, 2.7), circle(28.6, 28.6, 2.7)), fine('M19.4 19.4L28.6 28.6M28.6 19.4L19.4 28.6')]);
+add('gifts', 'spool', 'Thread', 'sewing sew spool needle', [line('M31 31Q41 33 40 22', 1.8), line('M40 40V14', 2.4), fine(oval(40, 11.5, 1.8, 3.6), 1.8), body(box(9, 11, 20, 26, 1)), fine('M9.5 18L28.5 15M9.5 23.5L28.5 20.5M9.5 29L28.5 26M9.5 34.5L28.5 31.5'), body(box(5, 4.5, 28, 7.5, 2.5)), body(box(5, 36.5, 28, 7.5, 2.5))]);
+add('gifts', 'needle', 'Needle and thread', 'sewing sew handmade tailor', [line(place('M0 24L0 -12', 27, 25, 1, 45), 3), line(place(oval(0, -16, 2.2, 5), 27, 25, 1, 45), 2.4), line(curve([38, 14], [30, 5], [21, 8], [23, 16], [14, 19], [8, 13], [4, 19], [8, 27]), 2)]);
+add('gifts', 'sewing-machine', 'Sewing machine', 'sew tailor craft clothes', [body('M6 11Q6 7 10 7H36Q42 7 42 13V36H31V20H16V24H6Z'), line('M11 24V33', 2.6), body(box(3, 35, 42, 8, 2)), line('M20 7V3.5H26V7', 2.6), body(circle(36.5, 14, 3)), fine('M15 13.5H26'), line('M45 13V20', 3), fine('M7.5 35H15', 2.4)]);
+add('gifts', 'safety-pin', 'Safety pin', 'sewing fasten baby clothes', [line(place('M-18 -5H12M-18 5H12M-18 -5A5 5 0 0 0 -18 5', 25, 24, 1, -40), 2.6), body(place('M11 -7H15Q21 -7 21 0Q21 7 15 7H11Z', 25, 24, 1, -40)), line(place(circle(-18, 0, 5), 25, 24, 1, -40), 2.6)]);
+add('gifts', 'patch', 'Patch', 'quilt sewing repair stitched patchwork', [body(round(4, [8, 8], [40, 8], [40, 40], [8, 40])), fine('M14 13.5H18M22 13.5H26M30 13.5H34M14 34.5H18M22 34.5H26M30 34.5H34M13.5 14V18M13.5 22V26M13.5 30V34M34.5 14V18M34.5 22V26M34.5 30V34', 2.2), fill(place(HEART, 24, 24.5, 6.5))]);
+add('gifts', 'candle', 'Candle', 'wax scented light cosy', [black(place(DROP, 24, 9.5, 4.4)), white(place(DROP, 24, 11.2, 2)), line('M24 16V21', 2.2), body(box(11, 21, 26, 23.5, 3)), fine('M11.5 27.5H36.5'), fill(place(HEART, 24, 36, 4.4)), fine('M15.5 24.2H20')]);
+add('gifts', 'soap', 'Soap', 'bath bubbles wash handmade clean', [body(place(box(-18, -9, 36, 18, 7), 22, 32, 1, -8)), fine(place(box(-12, -4.8, 24, 9.6, 4), 22, 32, 1, -8)), body(circle(35.5, 11, 6), circle(21.5, 9, 4)), fill(circle(28.5, 18.5, 2.4), circle(43, 21, 2.4)), fine(arc(35.5, 11, 2.9, 190, 270) , 1.6)]);
 add('gifts', 'handmade', 'Handmade', 'made with love sewn stitched craft', [
-  line(circle(24, 24, 20)), line(Array.from({ length: 10 }, (_, i) => arc(24, 24, 14.5, i * 36, i * 36 + 19)).join(''), 2.6), fill(place(HEART, 24, 24.5, 7.5)),
+  body(circle(24, 24, 20)), fine(Array.from({ length: 12 }, (_, i) => arc(24, 24, 15, i * 30, i * 30 + 16)).join(''), 2.2), black(place(HEART, 24, 24.8, 6.8)), glint(arc(21.2, 22, 2.1, 185, 262), 1.5),
 ]);
-add('gifts', 'palette', 'Palette', 'paint art craft colours painting', [fill(oval(24, 25, 20, 16)), white(circle(13, 23, 3), circle(21, 15.5, 3), circle(31, 17, 3), circle(32, 31, 4.5))]);
-add('gifts', 'brush', 'Brush', 'paint painting art craft', [line('M40 8L22 26', 5), fill(place(DROP, 14, 34, 8, -135))]);
+add('gifts', 'hands-heart', 'Made with love', 'hand heart care handmade giving', [black(place(HEART, 24, 11.5, 7.5)), glint(arc(21, 8.5, 2.3, 185, 262), 1.6), body(...pair(soft([25, 44, 1], [25, 34], [30, 27], [36, 24, 1], [41, 11], [45, 13], [45, 28], [38, 38], [36, 44, 1]))), fine(both('M36 24Q35 29 31 32'))]);
+add('gifts', 'palette', 'Palette', 'paint art craft colours painting', [body(soft([24, 6], [37, 9], [45, 20], [41, 29], [32, 28], [29, 33], [31, 40], [23, 43], [9, 38], [3, 25], [9, 12])), fill(circle(13, 27, 2.8), circle(14.5, 17.5, 2.8), circle(24, 13, 2.8), circle(34, 17.5, 2.8)), body(circle(20, 35, 2.6))]);
+add('gifts', 'brush', 'Brush', 'paint painting art craft', [body(place(round(2.5, [-2.6, -25], [2.6, -25], [3.6, 0], [-3.6, 0]), 25, 25, 1, 45)), body(place(box(-4, 0, 8, 6, 0.5), 25, 25, 1, 45)), black(place(soft([-3.6, 7.5, 1], [3.6, 7.5, 1], [4.6, 13], [0, 23, 1], [-4.6, 13]), 25, 25, 1, 45))]);
+add('gifts', 'vase', 'Pottery', 'vase ceramics clay handmade pot', [body(soft([17, 4, 1], [31, 4, 1], [28.5, 10], [31, 16], [39, 25], [36, 38], [30, 44.5, 1], [18, 44.5, 1], [12, 38], [9, 25], [17, 16], [19.5, 10])), line('M10.5 22L14 26L18 22L22 26L26 22L30 26L34 22L37.5 26', 2.2), fine('M9.5 30.5H38.5M12.5 37H35.5')]);
+add('gifts', 'earrings', 'Earrings', 'jewellery jewelry handmade', [...[13, 35].flatMap((x) => [line(`M${x} 18V11Q${x} 4 ${x + 5} 5Q${x + 8} 6 ${x + 7} 10`, 2.2), body(place(DROP, x, 31, 11.5)), fill(place(DROP, x, 33.2, 5.4))])]);
+add('gifts', 'recipe', 'Recipe', 'card cooking baking book', [body(round(1.5, [6, 7], [42, 7], [42, 41], [6, 41])), fill('M7 8H41V14.5H7Z'), fill(place(HEART, 14, 23, 4.4)), fine('M21.5 20.5H36M21.5 26H33M12 32H36M12 36.5H29')]);
 
-add('post', 'parcel', 'Parcel', 'box package delivery shipping send', [line(box(6, 12, 36, 30, 2)), fill(box(21, 12, 6, 12)), line('M6 24H42', 3)]);
-add('post', 'fragile', 'Fragile', 'glass breakable careful handle with care', [
-  line('M14 5H34C34 5 35 22 24 24C13 22 14 5 14 5Z'), line('M24 24V41M15 42H33'), line('M27 6L22 11.5L26 16', 2.6),
+add('party', 'balloon', 'Balloon', 'party birthday celebrate', [fine('M24 38Q19 41 24 43.5Q27 45 25 47', 2), black(round(0.8, [24, 34.5], [27, 38.2], [21, 38.2])), black(twin([24, 3.5], [33, 6.5], [37.5, 17], [32, 29], [24, 34])), glint(arc(23.5, 17, 9, 188, 248), 2.6)]);
+add('party', 'balloons', 'Balloons', 'party birthday celebrate bunch', [fine('M13 28L24 45M35 28L24 45M24 24V45', 1.8), black(oval(12.5, 17.5, 7.5, 9.5)), body(oval(35.5, 17.5, 7.5, 9.5)), body(oval(24, 13.5, 8, 10)), glint(arc(12, 17, 5, 190, 250), 2), fine(arc(35, 17, 4.6, 190, 250)), fill(place(HEART, 24, 13.5, 4.4))]);
+add('party', 'party-hat', 'Party hat', 'birthday party celebration', [body(round(2, [25, 8], [41, 38], [9, 38])), fill('M18.2 21.5L31.6 20.2L34.5 25.6L14.6 28.2Z', 'M12 33L37.4 31L39.6 36.8H10.2Z'), black(star(25, 7, 9, 5, 3)), body(soft([6, 39], [14, 36.5], [24, 38], [34, 36.5], [43, 39], [34, 43], [14, 43])), fill(circle(25, 16.4, 1.5))]);
+add('party', 'popper', 'Party popper', 'confetti birthday celebration new year', [body(round(2, [5, 43], [15.5, 18.5], [30, 33])), fill('M12.4 26.2L22.8 36.6L17.6 38.8L10 31.6Z'), body(place(oval(0, 0, 10, 4), 22.7, 25.8, 1, 45)), line('M26 17Q29 14 26.5 10Q24.5 6.5 27.5 3.5M31 21.5Q35 18.5 38 21.5Q41 24.5 45 21.5', 2.4), fill(circle(35, 9, 2.7), circle(43.5, 14, 2.3), circle(41, 31, 2.7), circle(18, 8, 2.5)), fill(place(SPARK, 42.5, 5.5, 4))]);
+add('party', 'firework', 'Fireworks', 'new year party celebration sky', [line(rays(18, 18, 10, 5.5, 13.5), 2.8), fill(...around(18, 18, 10, 17, (x, y) => circle(x, y, 1.3), -72).split(/(?=M)/)), line(rays(36.5, 35, 8, 3.5, 8.5, -67.5), 2.4), fine('M18 36V45M29 44L31.5 41', 2.2)]);
+add('party', 'disco', 'Disco ball', 'party dance music night', [line('M24 2V8', 2.4), body(circle(24, 26, 17)), fine('M7.5 23H40.5M7.5 29.5H40.5M10 16.5H38M10.5 36H37.5M24 9.5V42.5M24 9.5Q12.5 26 24 42.5M24 9.5Q35.5 26 24 42.5', 1.8), fill('M18.6 23.6H23.4V29H18Z', 'M30.5 17H36.8L38.8 22.4H31Z', 'M24.6 30H30L28.8 35.4H24.6Z', 'M9 23.6H16.8L17 29H8.8Z'), fill(place(SPARK, 42.5, 9, 5), place(SPARK, 6, 10, 4))]);
+add('party', 'rings', 'Wedding rings', 'marriage love couple anniversary', [line(circle(17, 29, 12.5), 3.4), line(circle(31, 29, 12.5), 3.4), body(round(0.6, [13, 8], [21, 8], [23.5, 11.5], [17, 18], [10.5, 11.5])), fine('M11 11.6H23'), fill(place(SPARK, 33, 9, 5))]);
+add('party', 'wedding-cake', 'Wedding cake', 'marriage celebration tiers', [black(place(HEART, 24, 6.5, 3.6)), body(box(17, 12, 14, 9.5, 1.5)), body(box(11.5, 21, 25, 10.5, 1.5)), body(box(6, 31, 36, 12, 1.5)), fine('M12 25Q15 28.5 18 25Q21 28.5 24 25Q27 28.5 30 25Q33 28.5 36 25M6.5 35.5Q10 39.5 13.5 35.5Q17 39.5 20.5 35.5Q24 39.5 27.5 35.5Q31 39.5 34.5 35.5Q38 39.5 41.5 35.5M17.5 15.5Q20.7 18.5 24 15.5Q27.3 18.5 30.5 15.5'), line('M3 44.5H45', 2.6)]);
+add('party', 'mask', 'Carnival mask', 'masquerade party costume theatre', [body(twin([24, 17], [32, 13], [45, 10, 1], [42, 26], [33, 32], [24, 26])), fill(...pair(soft([28.5, 21.5, 1], [33, 18], [38.5, 20, 1], [33.5, 25.5]))), line(both('M41 10Q42 5 39 3M34 11.5Q33.5 6 30.5 4.5'), 2.4), fill(place(SPARK, 24, 8, 5))]);
+add('party', 'microphone', 'Microphone', 'karaoke sing music party', [body(place(round(2, [-5, 0], [5, 0], [3, 26], [-3, 26]), 28, 19, 1, 42)), body(circle(31.5, 15.5, 11)), fine('M22.5 13L34 24.5M26 8.5L38.5 21M31.5 5.5L41.5 15.5M39.5 9.5L25.5 23.5M35 5.5L21.5 19'), body(place(box(-7, -2, 14, 4.6, 1.6), 24, 23.5, 1, 42))]);
+add('xmas', 'xmas-tree', 'Christmas tree', 'fir xmas advent winter', [
+  black(box(21.5, 41, 5, 3.5, 0.5)), body(round(2, [24, 7], [34, 19], [30.5, 19], [38, 29.5], [34, 29.5], [43, 41], [5, 41], [14, 29.5], [10, 29.5], [17.5, 19], [14, 19])), black(starry(24, 6, 5, 0.4)), fine('M15.5 24.5Q24 29.5 32 23M11.5 35.5Q25 40.5 36.5 33'), fill(circle(24, 18.5, 2), circle(19.5, 32, 2), circle(29, 32.5, 2)),
 ]);
-add('post', 'way-up', 'This way up', 'top arrows upright side up', [fill(poly([16, 5], [24, 17], [8, 17]), poly([32, 5], [40, 17], [24, 17])), ['l', 'M16 16V36M32 16V36', 5], line('M8 42H40')]);
-add('post', 'umbrella', 'Umbrella', 'keep dry rain wet weather', [fill('M4 24C4 12 13 5 24 5C35 5 44 12 44 24Z'), line('M24 24V39Q24 44 19.5 44Q16 44 16 40', 3.4)]);
-add('post', 'warning', 'Warning', 'caution attention danger careful', [line(poly([24, 6], [44, 41], [4, 41]), 4.4), line('M24 19V29', 4.4), fill(circle(24, 35, 2.6))]);
-add('post', 'no', 'No', 'forbidden not do not stop prohibited', [line(circle(24, 24, 19), 4.6), line('M10.5 10.5L37.5 37.5', 4.6)]);
-add('post', 'flame', 'Flame', 'fire hot flammable burn spicy', [
-  fill('M24 3C26 12 38 17 38 30C38 39 32 45 24 45C16 45 10 39 10 30C10 24 13 20 16 17C17 21 19 23 21 23C20 15 21 8 24 3Z'),
-  white('M24 28C27 31 29 34 29 37C29 40 27 42 24 42C21 42 19 40 19 37C19 34 21 31 24 28Z'),
+add('xmas', 'snowman', 'Snowman', 'winter snow christmas cold', [
+  line('M37 30L44.5 23M42 25.5L41.5 21M11 30L3.5 23M6 25.5L6.5 21', 2.4), body(circle(24, 34, 11.5)), body(circle(24, 17, 8.5)), black(box(18, 1.5, 12, 6, 1)), line('M13.5 9H34.5', 3.4), fill(circle(21, 16, 1.4), circle(27, 16, 1.4)), black(round(0.4, [24, 19], [30, 20.6], [24, 21])),
+  fill('M15 23.5Q24 28.5 33 23.5L34 27Q24 32 14 27Z'), fill(circle(24, 34.5, 1.5), circle(24, 40, 1.5)), fill('M28 27L33 26.5L34 34L29.5 35Z'),
 ]);
-add('post', 'thermometer', 'Thermometer', 'temperature keep cool cold warm fever', [
-  fill(circle(22, 37, 8.5)), line('M22 8V34', 10), cut('M22 9V29', 4.4), line('M32 11H38M32 18H38M32 25H38', 3),
-]);
-add('post', 'recycle', 'Recycle', 'recycling reuse waste eco arrows', [
-  line([0, 120, 240].map((from) => arc(24, 24, 15, from - 90, from - 15)).join(''), 4.4),
-  fill(...[0, 120, 240].map((from) => poly(at(24, 24, 8.5, from - 15), at(24, 24, 21.5, from - 15), at(24, 24, 15, from + 12)))),
-]);
-add('post', 'bin', 'Bin', 'waste rubbish trash dispose', [line('M11 16H37L34 43H14Z'), line('M7 12H41'), line('M19 12V7H29V12', 3.4), line('M20 23V36M28 23V36', 3)]);
-add('post', 'truck', 'Truck', 'delivery van shipping transport moving', [
-  fill(box(3, 12, 26, 22, 2), 'M31 19H39L45 26V34H31Z'), white(circle(12, 36, 6.5), circle(36, 36, 6.5)), fill(circle(12, 36, 4.5), circle(36, 36, 4.5)),
-]);
-add('post', 'paper-plane', 'Paper plane', 'send airmail message fly post', [fill(poly([4, 22], [44, 5], [30, 43], [22, 28])), cut('M22 28L44 5', 2.4)]);
-add('post', 'envelope', 'Envelope', 'letter mail post card', [line(box(5, 11, 38, 27, 3)), line('M7 14L24 27L41 14', 3.4)]);
-add('post', 'pin', 'Pin', 'place address location map', [fill('M24 45C16 34 9 27 9 19C9 10 16 4 24 4C32 4 39 10 39 19C39 27 32 34 24 45Z'), white(circle(24, 19, 6))]);
-add('post', 'weight', 'Heavy', 'weight kilo load lift', [fill(poly([13, 18], [35, 18], [42, 43], [6, 43])), line(circle(24, 12, 6))]);
-add('post', 'phone', 'Phone', 'mobile call contact number', [line(box(13, 4, 22, 40, 4)), fill(circle(24, 37.5, 2.2))]);
+add('xmas', 'santa', 'Father Christmas', 'santa claus face beard hat', [body(twin([24, 45], [34, 42], [41, 32], [38, 22], [24, 20])), white(circle(24, 26, 9)), fine(both('M24 21H34Q34.5 27 31 31'), 2.2), fill(both(circle(19.6, 25.5, 1.7))), body(...pair(soft([24, 31, 1], [29, 29.5], [34, 33.5, 1], [28, 35.5]))), fill(circle(24, 29.5, 2.4)), fine(arc(24, 35.5, 2.6, 20, 160)), black(soft([10, 17, 1], [15, 7], [27, 3], [38, 9], [42, 21], [38, 22, 1], [36, 14], [36, 17, 1])), body(box(7.5, 15.5, 33, 6.5, 3.2)), body(circle(41, 23.5, 3.6))]);
+add('xmas', 'santa-hat', 'Santa hat', 'father christmas red cap', [black(soft([9, 32, 1], [14, 15], [26, 7], [38, 11], [43, 25], [40, 26, 1], [35, 18], [39, 32, 1])), glint('M16 27Q18 17 25 13.5'), body(box(4.5, 31, 38, 10, 5)), body(circle(41.5, 27, 4.4))]);
+add('xmas', 'reindeer', 'Reindeer', 'deer christmas antlers', [line(both('M29 14C31 9 32 5 31 2.5M30.8 9.5C35 9.5 39 7 40.5 3M37 7.6C41 9 43.5 7.6 44.5 5.6'), 2.8), body(...pair(soft([32, 19, 1], [40, 15], [44.5, 17, 1], [41, 23], [34, 24.5]))), body(twin([24, 13.5], [32, 17], [34, 26], [31.5, 39], [24, 44.5])), fill(both(circle(17.5, 25, 2))), black(oval(24, 36.5, 3.6, 2.6)), glint('M22 35.4L23.5 35', 1.6), fine('M24 40V41.5')]);
+add('xmas', 'bauble', 'Bauble', 'christmas ornament decoration xmas', [line(circle(24, 5, 2.6), 2), black(box(20.5, 8.5, 7, 3.5, 0.8)), body(circle(24, 28.5, 16)), fill('M8.4 24.5Q24 31 39.6 24.5L39.8 32Q24 38.5 8.2 32Z'), glint([12.5, 18.2, 24, 29.8, 35.5].map((x, i) => `M${x} ${[29.8, 31.4, 32, 31.4, 29.8][i]}h.01`).join(''), 2.6), fine('M14.5 19Q17 15.5 21 14.8')]);
+add('xmas', 'candy-cane', 'Candy cane', 'christmas sweet xmas peppermint', [line('M17 41V17C17 5.5 35 5.5 35 17V19.5', 10.5), glint('M17 41V17C17 5.5 35 5.5 35 17V19.5', 4.8), line('M13.5 38.5L20.5 33.5M13.5 30.5L20.5 25.5M13.5 22.5L20.5 17.5M16.5 12L22.5 14.5M23.5 6.5L25.5 12.5M31.5 8L29 13.5M31.5 17.5L38.5 14.5', 3), body(...pair(soft([24.5, 28.5, 1], [31, 23], [33, 28.5], [31, 34])).map(([how, path, wide]) => [how, place(path, -7, 0), wide])), fill(circle(17, 28.5, 2.9))]);
+add('xmas', 'holly', 'Holly', 'christmas leaves berries ilex', [body(...pair(round(0.6, [25, 25], [27, 16.5], [30, 18.5], [32.5, 9.5], [36, 13], [44, 6.5], [43, 16], [46.5, 19], [38.5, 22.5], [39, 26], [32, 25.5]))), fine(both('M28 23L39 12.5')), black(circle(24, 27, 3.6), circle(18.4, 34.5, 3.6), circle(29.6, 34.5, 3.6)), glint(arc(24, 27, 2.6, 190, 270) + arc(18.4, 34.5, 2.6, 190, 270) + arc(29.6, 34.5, 2.6, 190, 270), 1.7)]);
+add('xmas', 'jingle-bells', 'Christmas bells', 'jingle bells ring', [body(...[[15, 30, 16], [33, 30, -16]].map(([x, y, turn]) => place('M0 -12C-7 -12 -7 -4 -8 2C-8.6 6 -10.5 7.5 -11.5 9H11.5C10.5 7.5 8.6 6 8 2C7 -4 7 -12 0 -12Z', x, y, 0.92, turn))), black(...[[15, 30, 16], [33, 30, -16]].map(([x, y, turn]) => place(circle(0, 12, 1.4), x, y, 0.92, turn))), body(...pair(soft([24, 11, 1], [31, 3.5], [40, 4], [39, 12.5], [31, 15.5]))), black(circle(24, 11, 1.8)), fine('M10.5 28Q11.5 24 14.5 22M29.5 22.5Q28.6 25 28.6 28')]);
+add('xmas', 'stocking', 'Christmas stocking', 'sock santa gifts', [body(soft([13, 12, 1], [31, 12, 1], [31, 25], [38, 29], [43, 36], [37, 43], [24, 42], [14, 36], [13.5, 24])), body(box(10, 4.5, 24, 9, 3)), fill('M32 43.5Q31.5 35 38.5 30.5Q44.5 33 43 38.5Q40.5 43.5 32 43.5Z', 'M13.8 32Q19.5 31 21.5 41Q15 38.5 13.8 32Z'), fill(place(HEART, 22, 22.5, 4.2))]);
+add('xmas', 'snow-globe', 'Snow globe', 'winter christmas glass ball souvenir', [body(circle(24, 20, 16.5)), white(box(10, 34, 28, 6)), body(round(1.5, [12, 34], [36, 34], [40, 44.5], [8, 44.5])), black(round(1, [24, 10], [30.5, 21], [28, 21], [32, 28.5], [16, 28.5], [20, 21], [17.5, 21])), fine('M10 29.5Q24 34 38 29.5'), fill(circle(14.5, 17, 1.2), circle(33.5, 14, 1.2), circle(18.5, 9.5, 1.2), circle(29, 8.5, 1), circle(35, 21.5, 1.2), circle(13, 24, 1))]);
+add('xmas', 'wreath', 'Christmas wreath', 'advent door decoration garland', [puff(...Array.from({ length: 12 }, (_, i) => [...at(24, 23, 13.8, i * 30), 5])), white(circle(24, 23, 13.8)), body(circle(24, 23, 9)), fill(...Array.from({ length: 6 }, (_, i) => circle(...at(24, 23, 14, i * 60 + 30), 2))), body(...pair(soft([25, 38, 1], [31, 32.5], [38, 34], [38, 42], [31, 43]))), black(circle(24, 38, 1.8))]);
+add('xmas', 'gingerbread-house', 'Gingerbread house', 'christmas bake biscuit sweet', [body(round(1, [10, 21], [38, 21], [38, 44], [10, 44])), body(round(2, [24, 4], [45, 23], [41, 27], [24, 12], [7, 27], [3, 23])), fill('M20 44V35Q20 31 24 31Q28 31 28 35V44Z'), fill(place(HEART, 24, 21.5, 3.6)), fill(circle(14.5, 30, 1.6), circle(33.5, 30, 1.6), circle(14.5, 37.5, 1.6), circle(33.5, 37.5, 1.6)), fine('M12.5 19.5L14 21M18 14.5L19.5 16M35.5 19.5L34 21M30 14.5L28.5 16')]);
+add('xmas', 'christmas-angel', 'Christmas angel', 'wings halo nativity', [line(oval(24, 4.5, 6, 2), 2), body(...pair(soft([28, 22, 1], [36, 11], [45, 11.5, 1], [44, 22], [37, 29], [29, 29, 1]))), body(round(3, [24, 15], [37, 44], [11, 44])), body(circle(24, 13, 6.6)), fill(circle(21.6, 12.6, 1.1), circle(26.4, 12.6, 1.1)), fine(arc(24, 13.6, 2, 25, 155), 1.6), fill(place(HEART, 24, 28.5, 3.8)), fine('M14 39.5Q17.5 36.5 21 39.5Q24 36.5 27.5 39.5Q31 36.5 34.5 39.5')]);
+add('xmas', 'christmas-star', 'Christmas star', 'comet bethlehem nativity', [black(place(SPARK, 30, 17, 15.5)), black(place(SPARK, 30, 17, 8.5, 45)), line('M20 24Q14 32 3 36M23.5 27.5Q17 37 7 43M17 19Q11 26 4 28', 2.4)]);
+add('xmas', 'sledge', 'Sledge', 'sled winter snow toboggan', [line('M4 38H36Q45 38 44 29Q43 24 39 26', 3.2), line('M12 26V38M22 26V38M32 26V38', 2.8), body(box(5, 20, 34, 6, 1.5)), line('M39 24Q43 14 35 8', 2), fill(circle(8, 8, 1.5), circle(20, 12, 1.5), circle(27, 5, 1.5), circle(14, 3.5, 1.2), circle(6, 14.5, 1.2))]);
 
-add('signs', 'check', 'Tick', 'check yes done ok good', [line('M8 26L19 37L40 12', 7)]);
-add('signs', 'cross', 'Cross', 'no wrong delete empty x', [line('M11 11L37 37M37 11L11 37', 7)]);
-add('signs', 'checkbox', 'Ticked box', 'check done list todo', [line(box(7, 7, 34, 34, 5)), line('M15 25L22 32L34 16', 5)]);
-add('signs', 'plus', 'Plus', 'add more extra and', [line('M24 9V39M9 24H39', 7)]);
-add('signs', 'arrow', 'Arrow', 'direction this way here pointer', [['l', 'M5 24H30', 8], fill(poly([27, 8], [45, 24], [27, 40]))]);
-add('signs', 'arrow-turn', 'Arrow back', 'return turn reply back', [line('M38 40V24Q38 14 28 14H12', 5), fill(poly([14, 4], [14, 24], [3, 14]))]);
-add('signs', 'info', 'Info', 'information note hint about', [line(circle(24, 24, 19)), fill(circle(24, 14.5, 2.8)), line('M24 22V34', 4.6)]);
-add('signs', 'question', 'Question', 'what unknown ask help', [line(circle(24, 24, 19)), line('M18.5 19C18.5 12 29.5 12 29.5 19C29.5 23 24 23.5 24 28'), fill(circle(24, 34.5, 2.6))]);
-add('signs', 'calendar', 'Calendar', 'date day month made on', [
-  line(box(6, 9, 36, 33, 4)), fill(box(6, 9, 36, 10, 3)), line('M15 5V12M33 5V12'),
-  fill(box(13, 25, 6, 5, 1), box(21, 25, 6, 5, 1), box(29, 25, 6, 5, 1), box(13, 33, 6, 5, 1), box(21, 33, 6, 5, 1)),
-]);
-add('signs', 'clock', 'Clock', 'time hour when timer', [line(circle(24, 24, 19)), line('M24 12V24L32 29')]);
-add('signs', 'hourglass', 'Hourglass', 'best before use by expires time', [
-  line('M11 6H37M11 42H37'), line('M14 6C14 16 21 20 24 24C27 20 34 16 34 6M14 42C14 32 21 28 24 24C27 28 34 32 34 42', 3.4), fill(poly([17.5, 40], [30.5, 40], [24, 31])),
-]);
-add('signs', 'price-tag', 'Price tag', 'price sale cost shop', [line('M5 8Q5 5 8 5H23L44 26L26 44L5 23Z'), fill(circle(14.5, 14.5, 3.4))]);
-add('signs', 'percent', 'Percent', 'sale discount offer reduced price', [fill(star(24, 24, 12, 22, 17.5)), cut('M17 31L31 17', 3), white(circle(17.5, 18, 3.6), circle(30.5, 30, 3.6))]);
-add('signs', 'burst', 'Burst', 'new price offer star badge', [line(star(24, 24, 12, 21, 16.5), 3.4)]);
-add('signs', 'coin', 'Coin', 'money price cash pay', [line(circle(24, 24, 19)), line('M24 15V33', 5)]);
-add('signs', 'basket', 'Basket', 'shop shopping market buy', [line('M6 20H42L37 42H11Z'), line('M14 20L21 6M34 20L27 6', 3.4), line('M18.5 27V35M24 27V35M29.5 27V35', 3)]);
-add('signs', 'cart', 'Trolley', 'cart shop shopping buy', [line('M4 8H10L15 30H37L41 14H12', 3.4), fill(circle(18, 38, 3.4), circle(34, 38, 3.4))]);
-add('signs', 'bell', 'Bell', 'ring alarm reminder notice', [
-  fill('M24 6C15 6 12 13 12 22C12 30 9 33 6 36H42C39 33 36 30 36 22C36 13 33 6 24 6Z', circle(24, 41, 3.6), circle(24, 5.5, 2.8)),
-]);
-add('signs', 'lock', 'Lock', 'private secret password safe closed', [fill(box(9, 21, 30, 23, 4)), line('M15 21V15C15 3 33 3 33 15V21', 4.6), white(circle(24, 30, 3.2)), cut('M24 31V37', 2.6)]);
-add('signs', 'wifi', 'Wi-Fi', 'wifi wlan internet network password', [line(arc(24, 36, 26, 225, 315)), line(arc(24, 36, 17, 225, 315)), line(arc(24, 36, 8.5, 225, 315)), fill(circle(24, 36.5, 3.2))]);
-add('signs', 'speech', 'Speech bubble', 'say message note talk', [line('M10 7H38Q43 7 43 12V28Q43 33 38 33H24L14 42V33H10Q5 33 5 28V12Q5 7 10 7Z')]);
-add('signs', 'ring', 'Ring', 'circle round number empty', [line(circle(24, 24, 20))]);
-add('signs', 'banner', 'Banner', 'ribbon title name scroll', [line('M16 10H4L10 18.5L4 27H22V24M80 10H92L86 18.5L92 27H74V24', 3), line(box(16, 4, 64, 20), 3)], [96, 31]);
-
-add('cool', 'bolt', 'Lightning', 'flash electric power energy voltage', [fill(poly([28, 3], [9, 27], [22, 27], [18, 45], [39, 19], [26, 19]))]);
-add('cool', 'skull', 'Skull', 'poison danger pirate toxic', [
-  fill('M24 4C13 4 6 12 6 22C6 28 9 32 13 34V41H35V34C39 32 42 28 42 22C42 12 35 4 24 4Z'),
-  white(circle(16.5, 22, 5), circle(31.5, 22, 5), poly([24, 27], [26.5, 32], [21.5, 32])), cut('M19.5 37V42M24 37V42M28.5 37V42', 2.2),
-]);
-add('cool', 'sunglasses', 'Sunglasses', 'shades summer holiday', [fill(both('M4 18L21 18L21 25C21 31 17 34 12.5 34C8 34 4 31 4 25Z')), line('M21 20H27', 3.4), line('M4 19L2 14M44 19L46 14', 3)]);
-add('cool', 'rocket', 'Rocket', 'space launch fast start', [
-  fill('M24 3C31 9 33 18 33 30H15C15 18 17 9 24 3Z', poly([15, 24], [7, 36], [15, 34]), poly([33, 24], [41, 36], [33, 34]), poly([19, 33], [29, 33], [24, 46])), white(circle(24, 17, 4)),
-]);
-add('cool', 'gamepad', 'Gamepad', 'games gaming controller play console', [
-  fill('M12 14H36C42 14 45 20 46 30C47 38 41 41 37 36L33 31H15L11 36C7 41 1 38 2 30C3 20 6 14 12 14Z'), cut('M11 22.5H19M15 18.5V26.5', 3), white(circle(31, 25, 2.5), circle(37, 20.5, 2.5)),
-]);
-add('cool', 'headphones', 'Headphones', 'music audio sound listen', [line(arc(24, 26, 17, 180, 360), 4.4), fill(box(4, 25, 9, 16, 3), box(35, 25, 9, 16, 3))]);
-add('cool', 'planet', 'Planet', 'space saturn science', [
-  line(place(ROUND, 24, 24, [22, 5.5], -20), 3), fill(circle(24, 24, 12.5)),
-  cut(place('M1 0C1 .55 .55 1 0 1C-.55 1 -1 .55 -1 0', 24, 24, [22, 5.5], -20), 7), line(place('M1 0C1 .55 .55 1 0 1C-.55 1 -1 .55 -1 0', 24, 24, [22, 5.5], -20), 3),
-]);
-add('cool', 'anchor', 'Anchor', 'sea boat ship sailing harbour', [
-  line(circle(24, 9, 4.5), 3.4), line('M24 14V42M15 21H33'), line(arc(24, 24, 17, 20, 160), 4.4), fill(poly([46, 25], [37, 26], [43, 35]), poly([2, 25], [11, 26], [5, 35])),
-]);
-add('cool', 'robot', 'Robot', 'machine tech toy bot', [
-  fill(box(9, 13, 30, 24, 5), box(3, 20, 4, 10, 1.5), box(41, 20, 4, 10, 1.5), box(17, 39, 14, 5, 1.5), circle(24, 5.5, 3)), line('M24 13V7', 3),
-  white(circle(18, 23, 4), circle(30, 23, 4)), cut('M18 31.5H30', 2.6),
-]);
-add('cool', 'alien', 'Alien', 'space ufo weird', [
-  fill('M24 4C36 4 42 13 42 22C42 33 32 45 24 45C16 45 6 33 6 22C6 13 12 4 24 4Z'), white(place(ROUND, 16, 23, [6.5, 4], 35), place(ROUND, 32, 23, [6.5, 4], -35)), cut('M21 37H27', 2.2),
-]);
-add('cool', 'peace', 'Peace', 'sign love hippie', [line(circle(24, 24, 19)), line('M24 5V43M24 24L10.5 37.5M24 24L37.5 37.5')]);
-add('cool', 'dice', 'Dice', 'game games play luck', [line(box(7, 7, 34, 34, 6)), fill(circle(16, 16, 3), circle(32, 16, 3), circle(24, 24, 3), circle(16, 32, 3), circle(32, 32, 3))]);
-add('cool', 'trophy', 'Trophy', 'winner cup best prize first', [
-  fill('M13 6H35V16C35 24 30 28 24 28C18 28 13 24 13 16Z', box(21.5, 27, 5, 9), box(14, 36, 20, 6, 2)), line(arc(13, 13, 6, 90, 270), 3), line(arc(35, 13, 6, 270, 90), 3),
-]);
-add('cool', 'ball', 'Ball', 'sport basketball play game', [line(circle(24, 24, 19)), line('M24 5V43M5 24H43', 3), line('M10.5 10.5Q21 24 10.5 37.5M37.5 10.5Q27 24 37.5 37.5', 3)]);
-
-add('seasons', 'xmas-tree', 'Christmas tree', 'fir xmas advent winter', [
-  fill(poly([24, 3], [34, 16], [29, 16], [38, 28], [32, 28], [42, 40], [6, 40], [16, 28], [10, 28], [19, 16], [14, 16]), box(21, 40, 6, 6)),
-]);
-add('seasons', 'snowman', 'Snowman', 'winter snow christmas cold', [
-  line(circle(24, 15, 8)), line(circle(24, 34, 11.5)), fill(box(17, 2, 14, 6, 1), circle(21, 14, 1.7), circle(27, 14, 1.7), circle(24, 30, 1.8), circle(24, 37, 1.8)), line('M13 8.5H35', 3),
-]);
-add('seasons', 'bauble', 'Bauble', 'christmas ornament decoration xmas', [fill(circle(24, 28, 15), box(20, 8, 8, 6, 1)), line(circle(24, 6, 2.5), 2.4), cut('M10.5 25Q24 31 37.5 25', 2.6)]);
-add('seasons', 'candy-cane', 'Candy cane', 'christmas sweet xmas peppermint', [line('M17 43V17C17 4 35 4 35 17V21', 8), cut('M12 39L22 34M12 30L22 25M12 21L22 16M20 7L25 14M32 7L28 14', 2.4)]);
 add('seasons', 'pumpkin', 'Pumpkin', 'halloween autumn squash harvest', [
-  fill(oval(24, 28, 19, 15)), line('M24 13Q24 7 29 5'), cut('M24 14.5V41.5', 2), cut('M14.5 17Q10 28 14.5 39M33.5 17Q38 28 33.5 39', 2),
+  line('M24 13Q24 7 29.5 4.5', 4), body(oval(13.5, 28, 9.5, 13), oval(34.5, 28, 9.5, 13)), body(oval(24, 28, 9, 14.8)), fine('M8.5 23Q7.5 28 9 33'), fine(curve([24, 12], [31, 9.5], [36, 12], [40, 9], [43, 11.5])),
+]);
+add('seasons', 'jack', 'Jack-o’-lantern', 'halloween pumpkin face scary', [line('M24 12Q24 7 28 4.5', 4), black(oval(14, 28, 9, 13), oval(34, 28, 9, 13), oval(24, 28, 10, 14.5)), white(...pair(round(0.8, [27.5, 25.5], [32.5, 18.5], [37, 25.5])), round(0.5, [24, 26], [26, 30], [22, 30])), white(round(0.5, [10, 31], [15, 33.5], [17, 32], [19, 34.6], [24, 35], [29, 34.6], [31, 32], [33, 33.5], [38, 31], [33.5, 38], [29.5, 39.6], [28, 37.6], [26, 40.2], [20, 40], [18.5, 37.6], [16.5, 39.4], [13, 37]))]);
+add('seasons', 'ghost', 'Ghost', 'boo halloween spooky', [
+  body(soft([24, 4], [35, 9], [38.5, 21], [40, 34], [44, 41, 1], [36, 43], [31.5, 39.5, 1], [26, 44], [20.5, 40, 1], [14.5, 44], [9.5, 39.5, 1], [5, 40, 1], [9.5, 31], [10, 18], [14, 8.5])), fill(oval(19, 18.5, 2.4, 3.4), oval(29, 18.5, 2.4, 3.4), oval(24, 26.5, 2.6, 3.2)), fine('M14.5 23.5H16M32 23.5H33.5', 2.2),
 ]);
 add('seasons', 'bat', 'Bat', 'halloween night spooky', [
-  fill('M24 14L27 10L28 15C33 12 40 13 45 18C41 18 39 20 38 24C35 22 32 23 31 27C28 25 26 27 24 32C22 27 20 25 17 27C16 23 13 22 10 24C9 20 7 18 3 18C8 13 15 12 20 15L21 10Z'),
+  black(twin([24, 18, 1], [27, 12, 1], [28.5, 19, 1], [34, 13], [46, 14, 1], [42, 22], [42, 29, 1], [36.5, 26.5], [33, 32, 1], [28.5, 29], [24, 36, 1])), white(both(circle(26.3, 21.5, 1.2))), white(poly([22.4, 25.5], [24, 25.5], [23.2, 28]), poly([24.2, 25.5], [25.8, 25.5], [25, 28])),
 ]);
+add('seasons', 'witch-hat', 'Witch hat', 'halloween magic spooky', [black(soft([12, 34, 1], [18, 20], [22, 9], [36, 5, 1], [32, 11.5], [33, 20], [36, 34, 1])), body(oval(24, 37, 21, 5.5)), black(soft([12, 34, 1], [18, 20, 1], [30, 20, 1], [36, 34, 1], [24, 38])), glint('M14 29.5Q24 33.5 34.5 29.5', 3.6), body(box(20.5, 27, 7, 7, 1))]);
+add('seasons', 'spider', 'Spider', 'halloween insect spooky', [line('M24 2V16', 1.8), line(both('M31 22Q36 14 43 17M32 26Q39 22 45.5 27M32 30Q39 30 43.5 37M30.5 34Q35 37 36.5 44'), 2.6), black(circle(24, 28, 9.5)), white(circle(20.5, 26, 2.8), circle(27.5, 26, 2.8)), fill(circle(20.8, 26.4, 1.3), circle(27.2, 26.4, 1.3)), glint(arc(24, 29.6, 3.6, 30, 150), 1.7)]);
+add('seasons', 'web', 'Spider web', 'halloween spooky corner', [line('M3 3H45M3 3V45M3 3L36 36M3 3L43 21M3 3L21 43', 2.4), line('M15 3Q14.5 6.5 14 7.8Q12 10.5 12 12Q9.5 12.5 8 14Q6 14.5 3 15M27 3Q26 9 25 13Q21 18 20.5 20.5Q17 21.5 13 25Q9 26 3 27M40 3Q38 13 36 18Q30 25 29.5 29.5Q24 30.5 18 36Q13 38 3 40', 2)]);
+add('seasons', 'cauldron', 'Cauldron', 'halloween witch potion brew', [line('M13 41L10 45M35 41L38 45', 3), puff([17, 12.5, 3.6], [26, 9.5, 4.4], [33, 13, 3.4]), black(soft([10, 20, 1], [38, 20, 1], [43, 30], [36, 41], [24, 43.5], [12, 41], [5, 30])), body(box(6.5, 14.5, 35, 6, 3)), glint('M11.5 29Q11.5 34 15.5 37.5'), fill(circle(38, 6, 2.3), circle(19, 4.5, 2.3))]);
+add('seasons', 'treat-bag', 'Trick or treat', 'halloween sweets candy bag', [line('M14 17Q14 5 24 5Q34 5 34 17', 2.6), body(round(3, [7, 16], [41, 16], [38, 44], [10, 44])), black(...pair(round(0.6, [27, 28], [31, 22.5], [35, 28]))), black(round(0.6, [14, 32], [34, 32], [30, 38.5], [18, 38.5])), white(box(19.5, 31.4, 3.4, 3.2), box(26, 31.4, 3.4, 3.2))]);
+add('seasons', 'tombstone', 'Gravestone', 'halloween rip spooky', [body('M10 42V18C10 0 38 0 38 18V42Z'), line('M17.5 25V16H20Q23 16 23 18.5Q23 21 20 21H17.5M20.5 21L23 25M26 16V25M29.5 25V16H31.5Q34 16 34 18.4Q34 21 31.5 21H29.5', 1.9), fine('M15.5 31H24'), line('M4 43H44', 3), fine('M7 42Q7.5 37 5.5 34.5M40 42Q40 36 43 34')]);
 add('seasons', 'easter-egg', 'Easter egg', 'easter spring painted', [
-  fill('M24 4C32 4 39 17 39 28C39 38 32 45 24 45C16 45 9 38 9 28C9 17 16 4 24 4Z'), cut('M11 22L17.5 27L24 22L30.5 27L37 22', 2.6), cut('M10 34H38', 2.6),
+  body(twin([24, 3.5], [34, 11.5], [39.5, 28], [34, 40], [24, 44.5])), line('M10.5 22.5L15 18.5L19.5 22.5L24 18.5L28.5 22.5L33 18.5L37.5 22.5', 2.4), fine('M9 28.5H39M10.5 36H37.5'), fill(circle(15, 32.2, 1.8), circle(24, 32.2, 1.8), circle(33, 32.2, 1.8), circle(24, 11, 1.8), circle(18, 13.5, 1.3), circle(30, 13.5, 1.3)),
 ]);
-add('seasons', 'firework', 'Firework', 'new year party celebration sparkler', [line(rays(24, 22, 8, 6, 17), 3.4), fill(around(24, 22, 8, 21, (x, y) => circle(x, y, 1.8), -67.5)), line('M24 39V46', 3)]);
-add('seasons', 'party-hat', 'Party hat', 'birthday party celebration', [fill(poly([24, 6], [39, 42], [9, 42]), circle(24, 6, 4)), cut('M18.5 20L31.5 27M14 31L36 41', 2.6)]);
+add('seasons', 'easter-basket', 'Easter basket', 'eggs hunt spring nest', [line(arc(24, 24, 18.5, 180, 360), 3), body(...[[14.5, -14], [33.5, 14], [24, 0]].map(([x, turn]) => place(soft([0, -10], [5.6, -3], [6, 5], [0, 9], [-6, 5], [-5.6, -3]), x, 22, 1, turn))), fine('M10.5 20L18 18.5M30 18.5L37.5 20M19.5 18.5L22 16.5L24.5 18.5L27 16.5L28.6 18'), body(round(3, [5, 25], [43, 25], [38, 44], [10, 44])), fine('M7 31.5H41M9 38H39M16 25.5L18 43.5M24 25.5V43.5M32 25.5L30 43.5')]);
+add('seasons', 'hatching', 'Hatching chick', 'easter egg baby bird', [body(twin([24, 9], [33, 12.5], [36, 23], [35, 34], [24, 34])), fine('M24 9Q23.5 5 20 4M24 9Q25.5 5 28.5 5', 2.4), fill(both(circle(19, 18.5, 1.9))), black(round(0.8, [21.6, 21.5], [26.4, 21.5], [24, 24.5])), body('M7.5 28L13 32.5L18.5 27.5L24 32.5L29.5 27.5L35 32.5L40.5 28C41 39 34 45 24 45C14 45 7 39 7.5 28Z'), fine('M13 37Q15 40.5 18.5 41.5')]);
+add('seasons', 'easter-bunny', 'Easter bunny', 'rabbit egg spring', [body(...pair(place(ROUND, 29.5, 10, [3.6, 8.5], 10))), body(twin([24, 14], [32, 17], [34.5, 23.5], [30, 30], [24, 31])), fill(both(circle(19.5, 21.5, 1.7)), round(0.6, [22.5, 24], [25.5, 24], [24, 26])), body(twin([24, 26.5], [31, 31], [33.5, 38], [30, 43.5], [24, 45])), line('M17.5 34.6L20.7 37.4L24 34.6L27.3 37.4L30.5 34.6', 2.2), fine('M15.5 40H32.5'), body(...pair(oval(33.6, 34.5, 4, 3)))]);
+add('post', 'parcel', 'Parcel', 'box package delivery shipping send', [body(round(1.5, [24, 4], [44, 13], [44, 35], [24, 44.5], [4, 35], [4, 13])), line('M4.5 13.5L24 23L43.5 13.5M24 23V44', 2.6), fill(poly([12, 9.4], [32, 19.1], [32, 27], [37, 24.5], [37, 16.5], [17.2, 7])), fine('M9 31.5L14 34M9 27.5L12 29')]);
+add('post', 'box-open', 'Open box', 'parcel package unpack moving stuff', [body(round(1, [7, 21], [41, 21], [41, 44], [7, 44])), body(...pair(round(1, [24, 21], [41, 21], [46, 30], [30, 30]))), body(...pair(round(1, [24, 21], [41, 21], [45, 12], [29, 12]))), fill(place(HEART, 24, 6, 4.6)), fine('M12 38.5H19')]);
+add('post', 'fragile', 'Fragile', 'glass breakable careful handle with care', [
+  body('M13 4H35C37 14 34.5 26 24 26C13.5 26 11 14 13 4Z'), line('M24 27V41M14 43H34', 3.2), line('M26.5 5L21 11.5L27 15.5L22.5 22', 2.4),
+]);
+add('post', 'way-up', 'This way up', 'top arrows upright side up', [black(round(0.8, [15, 5], [23, 16], [18, 16], [18, 35], [12, 35], [12, 16], [7, 16]), round(0.8, [33, 5], [41, 16], [36, 16], [36, 35], [30, 35], [30, 16], [25, 16])), line('M6 43H42', 3.4)]);
+add('post', 'umbrella', 'Umbrella', 'keep dry rain wet weather', [line('M24 24V39Q24 44.5 19.5 44.5Q15 44.5 15 40', 3.2), body('M3.5 25C4 13 12 6 24 6C36 6 44 13 44.5 25Q40 20.5 37.5 25Q34 20.5 30.7 25Q24 19.5 17.3 25Q14 20.5 10.5 25Q8 20.5 3.5 25Z'), fine('M24 6.5C19 11 17.5 17 17.3 23.5M24 6.5C29 11 30.5 17 30.7 23.5'), line('M24 5V3')]);
+add('post', 'warning', 'Warning', 'caution attention danger careful', [body(round(4, [24, 2.5], [46, 42], [2, 42])), fill(round(1.2, [21.3, 15.5], [26.7, 15.5], [25.4, 29.5], [22.6, 29.5]), circle(24, 34.8, 2.5))]);
+add('post', 'no', 'No', 'forbidden not do not stop prohibited', [line(circle(24, 24, 18.5), 4.6), line('M11 11L37 37', 4.6)]);
+add('post', 'flame', 'Flame', 'fire hot flammable burn spicy', [
+  body(soft([23, 3, 1], [32, 14], [39, 26], [36, 39], [24, 44.5], [12, 39], [9, 28], [15, 17, 1], [19, 22.5], [22, 14])), black(soft([24.5, 25, 1], [30, 33], [28.5, 39.5], [24, 41.5], [19, 39], [19, 32.5])),
+]);
+add('post', 'thermometer', 'Thermometer', 'temperature keep cool cold warm fever', [body('M15 27V9C15 1.5 27 1.5 27 9V27A9.5 9.5 0 1 1 15 27Z'), fill(circle(21, 35, 5.6)), line('M21 34V16', 3.4), line('M33 9H40M33 16H38M33 23H40', 2.4)]);
+add('post', 'frozen', 'Keep frozen', 'cold freezer ice thermometer snow', [body('M7 28V9C7 2.5 17 2.5 17 9V28A8.5 8.5 0 1 1 7 28Z'), fill(circle(12, 35, 4.8)), line('M12 34V26', 3), line(rays(33, 23, 6, 0, 12) + around(33, 23, 6, 7.5, (x, y, turn) => `M${at(x, y, 4, turn - 45)}L${x} ${y}L${at(x, y, 4, turn + 45)}`), 2.2)]);
+add('post', 'recycle', 'Recycle', 'recycling reuse waste eco arrows', [
+  ...[0, 120, 240].flatMap((from) => [line(arc(24, 25, 15, from - 82, from + 8), 5), black(round(0.6, at(24, 25, 9.2, from + 9), at(24, 25, 20.8, from + 9), at(24, 25, 15, from + 29)))]),
+]);
+add('post', 'bin', 'Bin', 'waste rubbish trash dispose', [line('M18.5 9V7Q18.5 4 21.5 4H26.5Q29.5 4 29.5 7V9', 2.8), body(round(2, [9, 14], [39, 14], [35.5, 44.5], [12.5, 44.5])), body(box(6, 8.5, 36, 5.8, 2)), line('M18 20.5L19 38M24 20.5V38M30 20.5L29 38', 2.4)]);
+add('post', 'truck', 'Truck', 'delivery van shipping transport moving', [
+  body(round(2, [29, 17], [38, 17], [45.5, 27], [45.5, 37], [29, 37])), body(box(2.5, 9, 27, 28, 2)), fine('M34 21.5H37L41 27H34Z'), body(circle(12, 37.5, 5), circle(36, 37.5, 5)), fill(circle(12, 37.5, 1.7), circle(36, 37.5, 1.7)), fill(place(HEART, 16, 21.5, 5)),
+]);
+add('post', 'paper-plane', 'Paper plane', 'send airmail message fly post', [body(round(1, [3, 22], [45, 4], [35, 42], [21, 32])), body(round(0.8, [21, 32], [45, 4], [15, 29], [18, 43])), fine('M21 32L18 43L26 36'), fine('M4 34L9 32M4 41L11 37.5')]);
+add('post', 'envelope', 'Envelope', 'letter mail post card', [body(box(3.5, 9.5, 41, 29.5, 3)), fine('M5 37.5L18.5 25M43 37.5L29.5 25'), line('M5 11.5L20.5 26Q24 29 27.5 26L43 11.5', 2.6)]);
+add('post', 'letterbox', 'Post box', 'letterbox mailbox mail', [line('M24 34V45M17 45H31', 3.4), body('M4 34V20C4 13 9 10 13 10H35C40 10 44 13 44 20V34Z'), body('M4 34V20C4 13 8.5 10 13 10C17.5 10 22 13 22 20V34Z'), black(box(9, 21, 8, 1.5, 0.7)), line('M31 21V6H37.5', 2.6), fill(box(31, 4.6, 8, 5))]);
+add('post', 'stamp', 'Postage stamp', 'mail letter post', [black(...Array.from({ length: 24 }, (_, i) => circle([8, 14.4, 20.8, 27.2, 33.6, 40, 40, 40, 40, 40, 40, 40, 40, 33.6, 27.2, 20.8, 14.4, 8, 8, 8, 8, 8, 8, 8][i], [5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 11.7, 17.8, 24, 30.2, 36.3, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 42.5, 36.3, 30.2, 24, 17.8, 11.7, 5.5][i], 1.6))), body(box(8, 5.5, 32, 37)), fine(box(12.5, 10, 23, 28)), black(place(HEART, 24, 24.5, 6.5))]);
+add('post', 'pin', 'Pin', 'place address location map', [body(twin([24, 3.5], [35, 8], [39, 19], [33, 32], [24, 45, 1])), black(circle(24, 18.5, 5)), glint(arc(24, 18.5, 3.6, 190, 262), 1.8)]);
+add('post', 'weight', 'Heavy', 'weight kilo load lift', [body(circle(24, 11, 7)), white(circle(24, 11, 3)), body(round(4, [11, 16], [37, 16], [44, 44], [4, 44])), line('M14.5 25V36M21 25L14.5 31.5L21 36', 2.4), line('M33 27.5Q28 24.5 26 29Q25 33.5 29.5 33.5Q33 33 33 28V36Q32.5 40 26.5 38.5', 2.2)]);
+add('post', 'phone', 'Phone', 'mobile call contact number', [body(box(12, 3, 24, 42, 5)), fine('M12.5 10H35.5M12.5 36.5H35.5'), fill(circle(24, 40.8, 1.7)), fill(place(HEART, 24, 23.6, 5.6))]);
+add('post', 'telephone', 'Telephone', 'call contact number phone', [body(soft([8, 6, 1], [15, 4, 1], [19.5, 14, 1], [15, 18, 1], [20, 27], [30, 33, 1], [34, 28.5, 1], [44, 33, 1], [42, 40, 1], [36, 44], [22, 38], [10, 26], [4, 12])), line('M27 13Q34 14 35 21M28 5.5Q41 7 42.5 20', 2.6)]);
+add('post', 'care', 'Handle with care', 'hands careful fragile box', [body(round(0.8, [14, 6], [34, 6], [34, 23], [14, 23])), fine('M24 6V13'), body(...pair(soft([25, 43, 1], [26, 35], [33, 30, 1], [41, 15, 1], [45, 18], [44, 32], [36, 43, 1]))), fine('M18.5 18.5H23')]);
 
-add('lines', 'line-dots', 'Dotted line', 'dots divider separator', [fill(...Array.from({ length: 12 }, (_, i) => circle(4 + i * 8, 8, 2.2)))], [96, 16]);
-add('lines', 'line-dashes', 'Dashed line', 'dashes divider separator', [['l', Array.from({ length: 6 }, (_, i) => `M${2 + i * 16} 8h12`).join(''), 4]], [96, 16]);
-add('lines', 'line-double', 'Double line', 'two divider separator', [['l', 'M2 4.5H94M2 11.5H94', 3]], [96, 16]);
-add('lines', 'line-wave', 'Wavy line', 'wave water divider', [line(`M3 8${Array.from({ length: 12 }, (_, i) => `q3.75 ${i % 2 ? 10 : -10} 7.5 0`).join('')}`, 3)], [96, 16]);
-add('lines', 'line-zigzag', 'Zigzag line', 'zig zag divider', [line(`M3 12${Array.from({ length: 15 }, (_, i) => `L${9 + i * 6} ${i % 2 ? 12 : 4}`).join('')}`, 3)], [96, 16]);
-add('lines', 'line-heart', 'Line with heart', 'love divider separator', [['l', 'M2 8H37M59 8H94', 3], fill(place(HEART, 48, 8.4, 7.5))], [96, 16]);
-add('lines', 'line-star', 'Line with star', 'divider separator', [['l', 'M2 8H37M59 8H94', 3], fill(star(48, 8.6, 5, 8, 3.4))], [96, 16]);
-add('lines', 'line-diamond', 'Line with diamond', 'divider separator', [['l', 'M2 8H38M58 8H94', 3], fill(poly([48, 1], [55, 8], [48, 15], [41, 8]))], [96, 16]);
-add('lines', 'line-vine', 'Vine', 'leaves plant divider branch', [line('M3 8H93', 2.6), fill(...Array.from({ length: 7 }, (_, i) => place(LEAF, 10 + i * 12, 8, 9.5, i % 2 ? 42 : -42)))], [96, 16]);
+add('signs', 'check', 'Tick', 'check yes done ok good', [line('M7 26L18.5 38L41 11', 8)]);
+add('signs', 'cross', 'Cross', 'no wrong delete empty x', [line('M10.5 10.5L37.5 37.5M37.5 10.5L10.5 37.5', 8)]);
+add('signs', 'checkbox', 'Ticked box', 'check done list todo', [body(round(5, [6, 9], [38, 9], [38, 42], [6, 42])), glint('M14 23L22 32L43 7', 8.4), line('M14 23L22 32L43 7', 4.6)]);
+add('signs', 'box-empty', 'Empty box', 'tick checkbox list todo', [body(round(5, [7, 7], [41, 7], [41, 41], [7, 41]))]);
+add('signs', 'plus', 'Plus', 'add more extra and', [line('M24 8V40M8 24H40', 8)]);
+add('signs', 'exclamation', 'Exclamation mark', 'important attention careful', [black(round(1.5, [19, 5], [29, 5], [26.6, 28], [21.4, 28])), black(circle(24, 39, 3))]);
+add('signs', 'thumbs-up', 'Thumbs up', 'good like yes ok great', [body(box(4.5, 22, 9, 21, 2)), body(soft([16, 23, 1], [22, 14], [23, 5], [29, 5], [30, 13], [28, 19, 1], [40, 19], [43, 24], [40.5, 28], [41.5, 32.5], [38.5, 36], [38, 41], [33, 43], [21, 43], [16, 41, 1])), fine('M34 27H40M33.5 34H38.5')]);
+add('signs', 'hand-stop', 'Stop', 'hand do not touch halt', [body(soft([14, 26, 1], [14, 10], [18.5, 9], [19.5, 20, 1], [19.5, 6], [24.5, 5], [25.5, 19.5, 1], [26, 7], [31, 7], [31.5, 21, 1], [32.5, 12], [37, 12.5], [37.5, 27], [35, 39], [30, 44.5, 1], [18, 44.5, 1], [6, 29], [9, 25.5]))]);
+add('signs', 'point', 'Pointing hand', 'finger this way direction here', [body(soft([14, 17, 1], [24, 15, 1], [42, 14.5], [43, 20], [30, 22, 1], [34, 24.5], [32, 28.5], [33, 32], [30, 34.5], [29, 38.5], [16, 38, 1])), fine('M24.5 22L31 22M25 28.5H32M25 34.5H30'), black(box(5.5, 15.5, 7, 23, 1))]);
+add('signs', 'arrow', 'Arrow', 'direction this way here pointer', [black(round(1, [4, 18.5], [24, 18.5], [24, 8], [44, 24], [24, 40], [24, 29.5], [4, 29.5]))]);
+add('signs', 'arrow-line', 'Arrow outline', 'direction this way here pointer', [body(round(2, [4, 17], [23, 17], [23, 6.5], [44.5, 24], [23, 41.5], [23, 31], [4, 31]))]);
+add('signs', 'arrow-turn', 'Arrow back', 'return turn reply back', [line('M39 41V27Q39 16 28 16H16', 5.4), black(round(1, [17, 6], [17, 26], [5, 16]))]);
+add('signs', 'arrow-curl', 'Curly arrow', 'direction this way doodle loop', [line(curve([4, 38], [16, 30], [24, 17], [18, 11], [14, 18], [23, 27], [40, 24]), 3.2), line('M33 15L42 23.5L34.5 33', 3.2)]);
+add('signs', 'info', 'Info', 'information note hint about', [black(circle(24, 24, 18.5)), white(circle(24, 13.8, 3)), glint('M20.5 21.5H24.5V34M20 34.5H29', 4)]);
+add('signs', 'question', 'Question', 'what unknown ask help', [body(circle(24, 24, 20)), line('M17.5 18.5C17.5 9.5 31 10 31 18.5C31 24 24 23.5 24 29.5', 4), fill(circle(24, 36, 2.6))]);
+add('signs', 'eye', 'Eye', 'look watch see view', [body(soft([3, 25, 1], [14, 14], [24, 11], [34, 14], [45, 25, 1], [34, 35], [24, 38], [14, 35])), body(circle(24, 24.5, 8.6)), black(circle(24, 24.5, 3.2)), glint(arc(24, 24.5, 2, 190, 280), 1.8), line('M10 11L7.5 7.5M18 7L17 3M30 7L31 3M38 11L40.5 7.5', 2.2)]);
+add('signs', 'calendar', 'Calendar', 'date day month made on', [body(box(5, 8, 38, 36, 4)), fill('M9 9.5H39Q41.5 9.5 41.5 12V17.5H6.5V12Q6.5 9.5 9 9.5Z'), line('M14.5 4V11M33.5 4V11', 3.4), glint('M14.5 11V12M33.5 11V12', 1.2), fill(...[[13, 24], [20.3, 24], [27.7, 24], [35, 24], [13, 31], [20.3, 31], [35, 31], [13, 38], [20.3, 38]].map(([x, y]) => box(x - 2, y - 2, 4, 4, 0.8))), fill(place(HEART, 27.8, 31.5, 3.4))]);
+add('signs', 'clock', 'Clock', 'time hour when timer', [body(circle(24, 24, 20)), fine(rays(24, 24, 4, 15.5, 17)), fine(rays(24, 24, 12, 16, 16.6), 1.6), line('M24 13V24L31.5 28.5', 3.2), fill(circle(24, 24, 2.2))]);
+add('signs', 'alarm', 'Alarm clock', 'time wake up timer', [line('M13 39L9 44M35 39L39 44', 3.2), body(...pair(soft([31, 8, 1], [38, 4], [44, 10], [40, 17, 1]))), body(circle(24, 27, 15.5)), line('M24 18V27L30 30', 2.8), black(box(22.5, 6.5, 3, 3.5, 0.8))]);
+add('signs', 'hourglass', 'Hourglass', 'best before use by expires time', [
+  body('M12.5 7C12.5 17 21 19 21 24C21 29 12.5 31 12.5 41H35.5C35.5 31 27 29 27 24C27 19 35.5 17 35.5 7Z'), fill('M16.5 13H31.5Q30.5 17 24 21Q17.5 17 16.5 13Z', 'M15 39.5Q16 33 24 32Q32 33 33 39.5Z'), fine('M24 21V32', 1.6), body(box(8.5, 3, 31, 5, 2), box(8.5, 40, 31, 5, 2)),
+]);
+add('signs', 'price-tag', 'Price tag', 'price sale cost shop', [body(round(2.5, [5, 5], [24, 5], [44.5, 25.5], [25.5, 44.5], [5, 24])), body(circle(14, 14, 3.6)), fine('M22 24L31 33M27 19L36 28')]);
+add('signs', 'percent', 'Percent', 'sale discount offer reduced price', [black(round(1.2, ...Array.from({ length: 24 }, (_, i) => at(24, 24, i % 2 ? 16.5 : 20.4, i * 15)))), glint('M17.5 31.5L30.5 16.5', 3), white(circle(17.8, 18.2, 4.2), circle(30.2, 29.8, 4.2)), fill(circle(17.8, 18.2, 1.6), circle(30.2, 29.8, 1.6))]);
+add('signs', 'coin', 'Coin', 'money price cash pay euro', [body(circle(24, 24, 20)), fine(circle(24, 24, 15.6), 1.8), line('M30.5 16.5Q24 12.5 20 18.5Q17.5 24 20 29.5Q24 35.5 30.5 31.5M14.5 21.5H26M14.5 26.5H25', 2.8)]);
+add('signs', 'coins', 'Savings', 'money piggy bank cash save', [body(...pair(box(30, 37, 6, 7, 1))), line(curve([5, 26], [2.5, 23], [4.5, 20.5]), 2.4), body(soft([6, 28], [11, 17], [24, 14], [31, 15, 1], [37, 10.5, 1], [38, 18], [41, 23, 1], [45.5, 24, 1], [45.5, 32, 1], [40, 34], [34, 39], [15, 39], [8, 35])), body(circle(21, 7.5, 4.6)), fine('M18 20.5Q22.5 18.5 27 20'), fill(circle(35.5, 23.5, 1.8))]);
+add('signs', 'basket', 'Basket', 'shop shopping market buy', [line('M12 21L20 6M36 21L28 6', 3), body(round(2.5, [7, 22], [41, 22], [36.5, 44], [11.5, 44])), body(box(3.5, 18, 41, 6, 2)), line('M17.5 29.5L18.5 38M24 29.5V38M30.5 29.5L29.5 38', 2.4)]);
+add('signs', 'cart', 'Trolley', 'cart shop shopping buy', [line('M3 6H8.5L15.5 33H38.5', 3), body(round(1.5, [10.5, 13], [44.5, 13], [39.5, 28], [14.5, 28])), fine('M19.5 13.5L21 27.5M27.5 13.5V27.5M35.5 13.5L33.5 27.5M12.5 20.5H42'), body(circle(18.5, 40, 3.6), circle(35, 40, 3.6)), fill(circle(18.5, 40, 1), circle(35, 40, 1))]);
+add('signs', 'shop', 'Shop', 'store market open sale', [body(box(7, 20, 34, 24, 1)), body(box(12, 27, 10, 17, 0.5), box(27, 27, 9.5, 9, 0.5)), body(round(1, [8, 5], [40, 5], [45, 17], [3, 17])), body(...[3, 11.4, 19.8, 28.2, 36.6].map((x) => `M${x} 17H${x + 8.4}V19A4.2 4.2 0 0 1 ${x} 19Z`)), fill(...[11.4, 28.2].map((x) => `M${x} 17H${x + 8.4}V19A4.2 4.2 0 0 1 ${x} 19Z`), 'M15.2 5H21L19.8 17H11.4Z', 'M27 5H32.8L36.6 17H28.2Z'), fill(circle(19.4, 36, 1.1))]);
+add('signs', 'bell', 'Bell', 'ring alarm reminder notice', [body('M24 7C15 7 13 14 13 22C13 30 10 32 6 37H42C38 32 35 30 35 22C35 14 33 7 24 7Z'), black(circle(24, 41, 2.2)), black(circle(24, 5, 1.6)), fine('M17.5 27Q18.5 24.5 18.5 20Q18.5 14.5 21.5 12.5'), fine('M4.5 18Q4.5 12 8.5 8M43.5 18Q43.5 12 39.5 8')]);
+add('signs', 'lock', 'Lock', 'private secret password safe closed', [line('M15 21V15C15 3.5 33 3.5 33 15V21', 4), body(box(8.5, 20.5, 31, 24, 4)), black(circle(24, 30, 2.4)), line('M24 31V37', 3)]);
+add('signs', 'wifi', 'Wi-Fi', 'wifi wlan internet network password', [line(arc(24, 37, 27, 226, 314), 4), line(arc(24, 37, 18.2, 226, 314), 4), line(arc(24, 37, 9.4, 226, 314), 4), fill(circle(24, 37.5, 3.4))]);
+add('signs', 'power', 'Power', 'on off switch button', [line(arc(24, 26, 16.5, -55, 235), 4.4), line('M24 5V24', 4.4)]);
+add('signs', 'vegan', 'Vegan', 'plant leaf vegetarian food green', [body(circle(24, 24, 20)), line('M13 16C18 18 20 26 21 35C22 24 27 17 36 13', 3), fill(soft([21.6, 28, 1], [24, 17], [37.5, 11.5, 1], [35, 23]))]);
+add('signs', 'no-gluten', 'Gluten free', 'wheat allergy no gluten food', [body(circle(24, 24, 20)), line('M24 39V18', 2), fill(...[31.5, 24.5, 17.5].flatMap((y) => pair(place(LEAF, 24.5, y, 9.5, -48))), place(LEAF, 24, 15.5, 8.5, -90)), glint('M10 10L38 38', 6.4), line('M9.8 9.8L38.2 38.2', 3)]);
+add('signs', 'no-nuts', 'No nuts', 'peanut allergy nut free food', [body(circle(24, 24, 20)), body(place(soft([0, -20], [8, -15], [7, -4], [6, 1], [9.5, 9], [6, 17.5], [0, 19.5], [-6, 17.5], [-9.5, 9], [-6, 1], [-7, -4], [-8, -15]), 24, 24, 0.66, 28)), glint('M10 10L38 38', 6.4), line('M9.8 9.8L38.2 38.2', 3)]);
+add('signs', 'numbers', 'Hash', 'number hashtag count', [line('M19 6L14 42M34 6L29 42M7 17H42M5.5 31H40.5', 4.4)]);
+add('signs', 'infinity', 'Infinity', 'forever love endless always', [line(curve([24, 24], [33, 15], [43, 18], [43, 30], [33, 33], [24, 24], [15, 15], [5, 18], [5, 30], [15, 33], [24, 24]), 4.2)]);
+/** Outlines to write in: their middles stay clear, so that a text already on the label shows through. */
+add('badges', 'ring', 'Ring', 'circle round number empty frame', [line(circle(24, 24, 20))]);
+add('badges', 'ring-double', 'Double ring', 'circle round seal frame', [line(circle(24, 24, 21), 2.8), fine(circle(24, 24, 17), 1.6)]);
+add('badges', 'ring-stitch', 'Stitched ring', 'circle round sewn patch frame', [line(circle(24, 24, 21), 2.8), fine(Array.from({ length: 16 }, (_, i) => arc(24, 24, 17, i * 22.5, i * 22.5 + 12)).join(''), 1.8)]);
+add('badges', 'burst', 'Burst', 'new price offer star badge', [line(round(1.6, ...Array.from({ length: 28 }, (_, i) => at(24, 24, i % 2 ? 17.6 : 21.4, (i * 360) / 28 - 90))))]);
+add('badges', 'scallop-badge', 'Scalloped badge', 'circle round seal cookie frame', [line(`M${at(24, 24, 18.6, 0)}${Array.from({ length: 14 }, (_, i) => `A4.6 4.6 0 0 1 ${at(24, 24, 18.6, ((i + 1) * 360) / 14)}`).join('')}z`), fine(circle(24, 24, 15.2), 1.6)]);
+add('badges', 'laurel-ring', 'Laurel wreath', 'leaves award winner best frame branch', [line(arc(24, 23, 17.5, 100, 238) + arc(24, 23, 17.5, 302, 80), 2), fill(...Array.from({ length: 7 }, (_, i) => 108 + i * 21).flatMap((turn) => { const [x, y] = at(24, 23, 17.5, turn); return pair(place(LEAF, x, y, 8.6, turn + 58)).concat(pair(place(LEAF, x, y, 7.6, turn + 122))); })), line('M21.5 41.5L26.5 45M26.5 41.5L21.5 45', 2)]);
+add('badges', 'flower-ring', 'Flower wreath', 'circle floral wedding frame garland', [line(circle(24, 24, 18), 2), fill(...Array.from({ length: 12 }, (_, i) => i * 30 + 10).filter((turn) => turn < 95 || turn > 175).map((turn) => place(LEAF, ...at(24, 24, 18, turn), 7.4, turn + (turn % 60 > 30 ? 40 : 140)))), ...[[137, 5.6], [110, 3.8], [163, 3.8], [317, 4.2]].flatMap(([turn, r]) => { const [x, y] = at(24, 24, 18, turn); return [glint(circle(x, y, r + 0.6), 2.4), body(...around(x, y, 5, r * 0.62, (px, py) => circle(px, py, r * 0.5)).split(/(?=M)/)).map(([how, path, wide]) => [how, path, wide && 2]), fill(circle(x, y, r * 0.36))]; })]);
+add('badges', 'heart-frame', 'Heart frame', 'love outline wedding double', [line(place(HEART, 24, 24.8, 21), 2.8), fine(place(HEART, 24, 24.6, 16.4), 1.8)]);
+add('badges', 'shield', 'Shield', 'crest badge knight secure', [line(twin([24, 3.5, 1], [32, 7.5], [41, 8, 1], [40, 26], [24, 45, 1])), fine(twin([24, 8.5, 1], [31, 11.8], [36.6, 12, 1], [35.6, 25], [24, 39.6, 1]), 1.8)]);
+add('badges', 'hexagon', 'Hexagon', 'badge sign honeycomb frame', [line(round(3, ...sides(24, 24, 6, 22))), fine(round(2, ...sides(24, 24, 6, 17.4)), 1.8)]);
+add('badges', 'speech', 'Speech bubble', 'say message note talk', [line('M10 5.5H38Q44.5 5.5 44.5 12V28Q44.5 34.5 38 34.5H25L13.5 44V34.5H10Q3.5 34.5 3.5 28V12Q3.5 5.5 10 5.5Z')]);
+add('badges', 'thought', 'Thought bubble', 'think dream idea cloud', [line(place(cloud(0, 0), 1.2, 1, 1.1)), line(circle(13, 37.5, 3.4), 2.6), fill(circle(6.5, 44, 2.2))]);
+add('badges', 'shout', 'Shout', 'comic pow speech bubble loud', [line(round(0.8, [24, 9], [29, 3], [31.5, 10], [40, 5], [39.5, 13], [46, 15], [41.5, 21], [46, 28], [38.5, 28.5], [38, 36], [30.5, 32], [27, 38], [23, 32.5], [12, 44], [14.5, 32], [7, 34.5], [8.5, 27], [2, 24], [8, 18.5], [3.5, 11], [12, 12], [14, 4.5], [20, 9.5]))]);
+add('badges', 'oval', 'Oval', 'round plaque frame label', [line(oval(48, 24, 44, 20)), fine(oval(48, 24, 39, 15.6), 1.8)], [96, 48]);
+add('badges', 'plaque', 'Plaque', 'vintage label sign frame', [line('M14 5H82A9 9 0 0 0 91 14V34A9 9 0 0 0 82 43H14A9 9 0 0 0 5 34V14A9 9 0 0 0 14 5Z'), fine('M18.5 9.5H77.5Q79.5 16.5 86.5 18.5V29.5Q79.5 31.5 77.5 38.5H18.5Q16.5 31.5 9.5 29.5V18.5Q16.5 16.5 18.5 9.5Z', 1.8)], [96, 48]);
+add('badges', 'ticket-badge', 'Ticket', 'coupon voucher admit raffle', [line('M7 6H89Q92 6 92 9V18A6 6 0 0 0 92 30V39Q92 42 89 42H7Q4 42 4 39V30A6 6 0 0 0 4 18V9Q4 6 7 6Z'), fine('M76 10V13M76 18V21M76 26.5V29.5M76 35V38', 2.4)], [96, 48]);
+add('badges', 'banner', 'Banner', 'ribbon title name scroll', [line(round(0.8, [15, 9], [3, 9], [9, 18.5], [3, 28], [23, 28], [23, 23]), 2.8), line(round(0.8, [81, 9], [93, 9], [87, 18.5], [93, 28], [73, 28], [73, 23]), 2.8), ['f', 'M15 22.8L23 28V22.8ZM81 22.8L73 28V22.8Z'], line(round(1, [15, 3], [81, 3], [81, 23], [15, 23]), 2.8)], [96, 31]);
+add('badges', 'banner-wave', 'Waving banner', 'ribbon title name scroll curved', [line('M16 14L4 16L10 24L5 33L24 31V26M80 14L92 12L86 21L91 30L73 33V28.5', 2.8), fill('M16 24.5L24 31V25.6Z', 'M80 25L73 33V28.4Z'), line('M16 7C32 1 48 14 80 7V25C48 32 32 19 16 25Z', 2.8)], [96, 38]);
+add('badges', 'banner-tails', 'Ribbon', 'title name flag award', [line(round(1, [3, 4], [93, 4], [84, 15], [93, 26], [3, 26], [12, 15])), fine('M17 8.5H79M17 21.5H79', 1.8)], [96, 30]);
+add('badges', 'scroll', 'Scroll', 'paper old certificate parchment', [line('M12 6H84Q91 6 91 12Q91 17 85 17H81V36Q81 42 75 42H12'), line('M12 42Q18 42 18 36V31H8Q5 31 5 36Q5 42 12 42Z'), line('M18 31V12Q18 6 12 6'), line('M84 6Q81 7 81 17')], [96, 48]);
+add('badges', 'signpost', 'Signpost', 'direction arrow sign wood', [line('M22 34V46M22 3V8', 3.4), line(round(1.5, [5, 8], [70, 8], [84, 21], [70, 34], [5, 34])), fill(circle(11, 14, 1.4), circle(11, 28, 1.4)), fine('M16 13H30M52 29H64', 1.6)], [88, 48]);
+add('badges', 'cloud-badge', 'Cloud frame', 'soft sky dream name kids', [line(soft([10, 40, 1], [3, 30], [12, 21, 1], [17, 10], [30, 11, 1], [44, 3], [58, 9.5, 1], [73, 6], [81, 18.5, 1], [93, 26], [87, 40, 1]))], [96, 44]);
+add('badges', 'brush-frame', 'Paint stroke', 'brush swash highlight black', [black(soft([4, 10, 1], [24, 7], [60, 5], [92, 4, 1], [88, 9, 1], [93, 13, 1], [89, 19, 1], [91, 25, 1], [60, 26], [28, 27], [6, 29, 1], [9, 23, 1], [3, 19, 1], [8, 14, 1])), glint('M14 13.5Q40 10.5 66 10.5', 1)], [96, 32]);
+add('badges', 'polaroid', 'Instant photo', 'picture frame photo camera', [line(box(6, 3, 36, 42, 1.5)), line(box(11, 8, 26, 25), 2.2)]);
+add('badges', 'clipboard', 'Clipboard', 'list note paper write', [line(box(7, 7, 34, 38, 3)), black(box(17.5, 4.5, 13, 5, 1.5)), ['w', circle(24, 4.8, 1.3)]]);
+add('badges', 'cat-frame', 'Cat frame', 'animal pet ears cute frame', [line('M9 17V7L19 13H29L39 7V17C43 22 44 27 44 31C44 40 36 44.5 24 44.5C12 44.5 4 40 4 31C4 27 5 22 9 17Z')]);
+add('badges', 'bear-frame', 'Bear frame', 'animal teddy ears cute frame', [line('M10.5 17.5C2 15 4 4 12 4.5C16 4.7 18 7 18.5 9.5C22 8.5 26 8.5 29.5 9.5C30 7 32 4.7 36 4.5C44 4 46 15 37.5 17.5C41.5 21.5 43 25 43 29.5C43 39 35 44.5 24 44.5C13 44.5 5 39 5 29.5C5 25 6.5 21.5 10.5 17.5Z')]);
+
+add('travel', 'car', 'Car', 'garage vehicle auto keys drive', [body(soft([3, 33, 1], [3.5, 25], [10, 22], [14, 13], [21, 10.5], [31, 11], [37, 21, 1], [44, 24], [45, 33, 1])), fine('M14 21.5L17 14.5H23V21.5ZM27 14.5H30.5Q33 17 34 21.5H27Z'), body(circle(13, 34, 5.6), circle(35, 34, 5.6)), fill(circle(13, 34, 2), circle(35, 34, 2)), fine('M39.5 26.5H43')]);
+add('travel', 'camper', 'Camper van', 'motorhome holiday van camping', [body(round(5, [4, 9], [40, 9], [45, 24], [45, 36], [4, 36])), body(box(8.5, 14, 11, 8, 1.5), box(23, 14, 8, 8, 1.5)), fine('M35 14H37.5L40.5 22H35Z'), fine('M4.5 27H44.5'), body(circle(13, 36.5, 5), circle(35, 36.5, 5)), fill(circle(13, 36.5, 1.7), circle(35, 36.5, 1.7)), line('M10 5.5H34', 2.6), fine('M14 14.5V21.5')]);
+add('travel', 'bus', 'Bus', 'transport school vehicle', [body(box(7, 5, 34, 34, 5)), body(box(11.5, 14, 25, 12, 1.5)), fine('M24 14V26M18 9.5H30'), fill(circle(14, 32.5, 2.2), circle(34, 32.5, 2.2)), black(box(10.5, 40, 5, 3.5, 1), box(32.5, 40, 5, 3.5, 1)), line('M4 18V24M44 18V24', 2.6)]);
+add('travel', 'bicycle', 'Bicycle', 'bike cycling sport', [body(circle(11, 32, 8.6), circle(37, 32, 8.6)), line('M11 32L18.5 18H32L24 32ZM32 18L37 32M18.5 18L24 32M30 12H35.5M31 12L32.5 19M15 13.5H22M18.5 14V18', 2.4), fill(circle(24, 32, 2.4))]);
+add('travel', 'plane', 'Plane', 'aeroplane flight holiday airport', [body(place(soft([0, -21], [4, -15], [4, -6, 1], [20, 6, 1], [20, 10.5, 1], [4, 6, 1], [3, 14, 1], [8, 18.5, 1], [8, 21.5, 1], [0, 19.5, 1], [-8, 21.5, 1], [-8, 18.5, 1], [-3, 14, 1], [-4, 6, 1], [-20, 10.5, 1], [-20, 6, 1], [-4, -6, 1], [-4, -15]), 23.5, 24.5, 1, 40))]);
+add('travel', 'suitcase', 'Suitcase', 'luggage travel holiday trip packing', [line('M17 11V7Q17 4 20 4H28Q31 4 31 7V11', 3), line('M13 43V45.5M35 43V45.5', 3.6), body(box(6, 11, 36, 31.5, 4)), line('M14 11.5V42M34 11.5V42', 2.2), fill(place(HEART, 24, 27, 5.4))]);
+add('travel', 'sailboat', 'Sailing boat', 'ship sea holiday sail', [line('M23 3V34', 2.6), body(round(1, [23, 5], [23, 31], [6, 31])), body(round(1, [27, 11], [27, 31], [40, 31])), body(round(1.5, [4, 34], [44, 34], [37, 43], [11, 43])), fine('M3 46Q8 43.5 13 46')]);
+add('travel', 'tent', 'Tent', 'camping outdoor holiday', [body(round(1.5, [24, 8], [44, 41], [4, 41])), fill(round(1, [24, 18], [34, 41], [14, 41])), white(poly([24.4, 25], [30, 41], [24.4, 41])), line('M22 4.5L25.5 10.5M26 4.5L22.5 10.5', 2.4), line('M2.5 42H45.5'), fill(place(SPARK, 39, 11, 5))]);
+add('travel', 'campfire', 'Campfire', 'camping fire outdoor wood', [line('M7 43L41 34M7 34L41 43', 4.6), body(soft([24, 3, 1], [30, 12], [34.5, 21], [31, 30], [24, 33], [16.5, 30], [14, 21], [18, 13, 1], [20.5, 16.5])), black(soft([24.5, 19, 1], [28, 25], [24, 29.5], [20.5, 25]))]);
+add('travel', 'mountain', 'Mountains', 'hiking outdoor climbing nature', [body(circle(38, 9.5, 5)), body(round(1.5, [31, 16], [46, 42], [16, 42])), body(round(1.5, [18, 6], [37, 42], [2, 42])), fine('M11 20.5L14.5 24L18 20L21.5 24L25 20.5'), fine('M31 22.5L34 26L36 24')]);
+add('travel', 'palm', 'Palm island', 'beach holiday tropical summer tree', [body(soft([5, 43, 1], [13, 37], [25, 35], [36, 37.5], [44, 43, 1])), line(curve([25, 36], [23.5, 27], [26, 15]), 3.6), black(...[[-165, 15], [-120, 12], [-45, 13], [-5, 15], [150, 13], [35, 13]].map(([turn, long]) => place('M0 0C.3 -.4 .8 -.3 1 .15C.7 .02 .35 .1 0 0Z', 26, 14, turn > 90 || turn < -90 ? [long, -long] : long, turn))), fill(circle(24, 17.5, 1.9), circle(28.5, 17.5, 1.9))]);
+add('travel', 'compass', 'Compass', 'direction travel hiking north', [body(circle(24, 24, 20)), fine(rays(24, 24, 4, 14.6, 16.6)), fill(poly([33.5, 14.5], [27, 27], [21, 21])), fine(round(0.4, [33.5, 14.5], [27, 27], [14.5, 33.5], [21, 21])), white(circle(24, 24, 1.6))]);
+add('travel', 'map', 'Map', 'route travel treasure trip', [body(round(1, [4, 9], [17, 5], [31, 10], [44, 6], [44, 39], [31, 43], [17, 38], [4, 42])), fine('M17 5.5V37.5M31 10.5V42.5'), fine('M9 18L11 19M14 21.5L16 24M20 26L22.5 26M26 24L28 22', 2.2), line('M34.5 16.5L40 22M40 16.5L34.5 22', 2.6)]);
+add('travel', 'lighthouse', 'Lighthouse', 'sea coast light tower', [body(round(1, [18, 16], [30, 16], [34, 43], [14, 43])), fill('M17.4 23H30.8L31.8 29.5H16.4Z', 'M15.4 36H32.6L33.4 42H14.6Z'), body(box(18.5, 8, 11, 8, 0.5)), black(round(0.8, [24, 3], [30, 7], [18, 7])), line('M15 16.5H33M6 44H42'), line('M34 10L42 7M34 13.5H43M14 10L6 7M14 13.5H5', 2.2)]);
+add('travel', 'globe-plane', 'Bon voyage', 'travel world trip holiday plane', [body(circle(22, 27, 16.5)), fine(oval(22, 27, 7, 16.5) + 'M6 27H38M8.5 18.5H35.5M8.5 35.5H35.5', 1.8), glint(place('M0 -8L0 8', 38, 10, 1, 60), 13), black(place(soft([0, -9, 1], [1.4, -2, 1], [8, 3, 1], [1.2, 3, 1], [1, 6, 1], [3.4, 8.5, 1], [-3.4, 8.5, 1], [-1, 6, 1], [-1.2, 3, 1], [-8, 3, 1], [-1.4, -2, 1]), 38, 10.5, 0.85, 55))]);
+add('travel', 'flip-flops', 'Flip-flops', 'beach summer shoes holiday sandals', [body(place(ROUND, 14, 24, [8, 19], -6), place(ROUND, 34, 24, [8, 19], 6)), line('M8 24Q13 21 13.4 14Q15.5 21 20.5 23M27.5 23Q32.5 21 34.6 14Q35 21 40 24', 2.8)]);
+add('travel', 'anchor', 'Anchor', 'sea boat ship sailing harbour', [
+  line('M24 13V42M15 20H33', 3.8), body(circle(24, 8.5, 4.6)), line(arc(24, 25, 17, 15, 165), 3.8), black(...pair(round(0.6, [44.5, 23], [36.5, 28], [44, 33]))),
+]);
+
+add('cool', 'bolt', 'Lightning', 'flash electric power energy voltage', [body(round(1.5, [28, 2.5], [8, 27], [21, 27], [17, 45.5], [40, 19], [26, 19])), fine('M25 9.5L15.5 21.5')]);
+add('cool', 'skull', 'Skull', 'poison danger pirate toxic', [
+  body(twin([24, 3.5], [37, 9], [42, 21], [38, 32], [34, 34.5, 1], [33.5, 44, 1], [24, 44.5])), black(...pair(circle(32, 21.5, 4))), black(round(0.6, [24, 28.5], [26, 32.5], [22, 32.5])), fine('M19.5 38V44M24 38V44M28.5 38V44', 2.2), white(both(circle(33, 20.2, 1.2))),
+]);
+add('cool', 'crossbones', 'Skull and crossbones', 'poison danger pirate toxic', [line('M7 30L41 43M41 30L7 43', 5), glint('M8 30.4L40 42.6M40 30.4L8 42.6', 1.8), black(circle(5.5, 28.5, 1.5), circle(42.5, 28.5, 1.5), circle(5.5, 44, 1.5), circle(42.5, 44, 1.5)), body(twin([24, 3.5], [33.5, 7.5], [37, 16.5], [33, 25], [30, 27, 1], [29.5, 33.5, 1], [24, 34])), black(...pair(circle(30, 17, 2.6))), fill(poly([24, 21.5], [26, 25.5], [22, 25.5])), fine('M21.8 29.5V33.5M26.2 29.5V33.5')]);
+add('cool', 'sunglasses', 'Sunglasses', 'shades summer holiday', [line('M5 18L2.5 12.5M43 18L45.5 12.5'), black(...pair(soft([28, 18, 1], [44, 17, 1], [43, 28], [35.5, 33.5], [28.5, 28]))), line('M20 19.5Q24 17 28 19.5', 3.4), glint('M8.5 21.5L12 26M12.5 21L15.5 25M32 21.5L35.5 26M36 21L39 25', 1.9)]);
+add('cool', 'rocket', 'Rocket', 'space launch fast start', [
+  body(...pair(round(1.5, [32, 23], [42, 33], [40, 40], [31, 35]))), body(round(0.8, [19.5, 37], [28.5, 37], [27, 42], [24, 46.5], [21, 42])), body(twin([24, 2.5, 1], [32, 12], [33.5, 27], [30, 37.5, 1])), body(circle(24, 19, 4.4)), fill('M18.8 9.6H29.2L24 2.6Z'), fine('M17 31.5H31'),
+]);
+add('cool', 'ufo', 'Ufo', 'space alien flying saucer', [fine('M15 31L9 45M33 31L39 45M24 33V39'), body('M13.5 20C13.5 10 17 5 24 5C31 5 34.5 10 34.5 20Z'), body(oval(24, 23.5, 21, 8)), fill(circle(12, 24, 2), circle(24, 27, 2), circle(36, 24, 2)), face(24, 13, 3.6, 'white', 0.75)]);
+add('cool', 'alien', 'Alien', 'space ufo weird', [
+  body(twin([24, 3.5], [37, 9], [42, 20], [35, 35], [24, 44.5])), black(...pair(soft([26.5, 29, 1], [29, 20.5], [37.5, 17, 1], [35.5, 25.5]))), fine('M21 37.5Q24 39 27 37.5'), white(both(circle(34.4, 20.6, 1.3))),
+]);
+add('cool', 'robot', 'Robot', 'machine tech toy bot', [
+  line('M24 12V7', 2.8), black(circle(24, 5, 1.6)), body(box(3, 19, 6, 11, 2), box(39, 19, 6, 11, 2)), body(box(8, 11, 32, 25, 6)), black(...pair(circle(31, 21, 2.8))), white(both(circle(31.8, 20, 1.2))), fine('M17 29.5H31M20.5 27.5V31.5M24 27.5V31.5M27.5 27.5V31.5'), body(round(1, [16, 37.5], [32, 37.5], [35, 45], [13, 45])),
+]);
+add('cool', 'planet', 'Planet', 'space saturn science', [
+  line(place(ROUND, 24, 24, [22.5, 6.5], -22), 2.8), body(circle(24, 24, 13)), fine('M13.5 18Q20 21 29 13.5M18.5 34.5Q28 34 34.5 27'), line(place('M1 0C1 .55 .55 1 0 1C-.55 1 -1 .55 -1 0', 24, 24, [22.5, 6.5], -22), 2.8), fill(place(SPARK, 40, 38, 4.6), place(SPARK, 7, 9, 4)),
+]);
+add('cool', 'gamepad', 'Gamepad', 'games gaming controller play console', [
+  body(soft([13, 12], [24, 14], [35, 12], [43, 19], [46, 33], [41, 39], [34.5, 32], [24, 31], [13.5, 32], [7, 39], [2, 33], [5, 19])), line('M11 22.5H19M15 18.5V26.5', 3.4), fill(circle(31, 25, 2.3), circle(36.5, 20.5, 2.3)), fine('M22.5 19.5H25.5'),
+]);
+add('cool', 'headphones', 'Headphones', 'music audio sound listen', [line('M8 29V25C8 3 40 3 40 25V29', 3.8), black(...pair(box(31.5, 26.5, 4, 14, 1.8))), body(...pair(soft([37, 26, 1], [43.5, 28], [44, 39], [37, 41, 1])))]);
+add('cool', 'record', 'Vinyl record', 'music lp dj album', [black(circle(24, 24, 19)), glint(arc(24, 24, 15.6, 200, 250) + arc(24, 24, 12, 200, 250) + arc(24, 24, 15.6, 20, 70) + arc(24, 24, 12, 20, 70), 1.7), white(circle(24, 24, 7.2)), fill(circle(24, 24, 2))]);
+add('cool', 'cassette', 'Cassette', 'music tape retro mixtape', [body(box(3, 9, 42, 30, 3)), body(box(8, 14, 32, 13, 1.5)), body(circle(16, 20.5, 3.6), circle(32, 20.5, 3.6)), fill(circle(16, 20.5, 1), circle(32, 20.5, 1), box(20.5, 18, 7, 5)), body(round(0.8, [13, 32], [35, 32], [37.5, 39], [10.5, 39]))]);
+add('cool', 'guitar', 'Guitar', 'music rock instrument', [line('M27 21L41 7', 4.4), black(place(box(-4, -4, 8, 8, 1.6), 41.5, 6.5, 0.6, 45)), body(place(soft([0, 16], [-10, 13], [-11, 5], [-7, -1], [-8, -8], [0, -12.5], [8, -8], [7, -1], [11, 5], [10, 13]), 17, 31, 1, 45)), black(circle(20.5, 27.5, 2.6)), line('M10 32.5L15.5 38', 2.6)]);
+add('cool', 'peace', 'Peace', 'sign love hippie', [body(circle(24, 24, 20)), line('M24 4.5V43.5M24 24L10 38M24 24L38 38', 3.4)]);
+add('cool', 'dice', 'Dice', 'game games play luck', [body(place(box(-10.5, -10.5, 21, 21, 4), 32, 15, 1, 18)), fill(...[[-4.6, -4.6], [4.6, 4.6], [0, 0]].map(([x, y]) => place(circle(x, y, 1.9), 32, 15, 1, 18))), body(place(box(-11.5, -11.5, 23, 23, 4.5), 16.5, 30, 1, -14)), fill(...[[-5.6, -5.6], [5.6, 5.6], [-5.6, 5.6], [5.6, -5.6], [0, 0]].map(([x, y]) => place(circle(x, y, 2), 16.5, 30, 1, -14)))]);
+add('cool', 'trophy', 'Trophy', 'winner cup best prize first', [
+  line(both('M35 9H42Q44 21 33.5 22.5'), 2.8), body('M12.5 5H35.5V17C35.5 25 30 29 24 29C18 29 12.5 25 12.5 17Z'), line('M24 30V37', 4.4), body(box(14, 37, 20, 7, 1.5)), fill(starry(24, 16, 6.6, 0.5)),
+]);
+add('cool', 'medal', 'Medal', 'winner gold first sport', [body(round(0.8, [12, 3], [20, 3], [28, 20], [21, 22]), round(0.8, [36, 3], [28, 3], [20, 20], [27, 22])), body(circle(24, 31, 13)), line('M20.5 27.5L24.5 24.5V37.5M20.5 37.5H28.5', 2.8)]);
+add('cool', 'ball', 'Basketball', 'ball sport basketball play game', [body(circle(24, 24, 20)), fine('M24 4.5V43.5M4.5 24H43.5', 2.4), fine('M10 10.5Q21 24 10 37.5M38 10.5Q27 24 38 37.5', 2.4)]);
+add('cool', 'football', 'Football', 'soccer ball sport play game', [body(circle(24, 24, 20)), black(round(0.5, ...sides(24, 24, 5, 5.6))), fine([0, 1, 2, 3, 4].map((i) => `M${at(24, 24, 7, i * 72 - 90)}L${at(24, 24, 13.6, i * 72 - 90)}`).join('')), fill(...[0, 1, 2, 3, 4].map((i) => `M${at(24, 24, 13, i * 72 - 90)}L${at(24, 24, 17, i * 72 - 113)}L${at(24, 24, 20, i * 72 - 108)}A20 20 0 0 1 ${at(24, 24, 20, i * 72 - 72)}L${at(24, 24, 17, i * 72 - 67)}Z`)), fine([0, 1, 2, 3, 4].map((i) => `M${at(24, 24, 16.4, i * 72 - 67)}L${at(24, 24, 16.4, i * 72 - 41)}`).join(''))]);
+add('cool', 'tennis', 'Tennis', 'sport ball racket', [body(place(ROUND, 18, 17, [12, 14.5], -40)), fine(place('M-7 -11V11M0 -14V14M7 -11V11M-11 -5H11M-11 3H11', 18, 17, 1, -40), 1.6), line('M27.5 28L42 44', 4.6), body(circle(38, 15, 6)), fine('M34 11Q37.5 15 34 19M42 11Q38.5 15 42 19', 1.8)]);
+add('cool', 'dumbbell', 'Dumbbell', 'gym fitness sport weights training', [line('M15 24H33', 4.6), body(...pair(box(30.5, 12, 7, 24, 2.5)), ...pair(box(37.5, 16.5, 6, 15, 2)))]);
+add('cool', 'target', 'Target', 'dart aim goal game', [body(circle(21, 27, 17.5)), fine(circle(21, 27, 11.5), 2.4), black(circle(21, 27, 4)), glint('M22 26L42 6', 6), line('M21 27L41 7M35 13V6.5L40.5 2.5M35 13H41.5L45.5 7.5', 2.4)]);
+add('cool', 'bomb', 'Bomb', 'explosion comic game danger', [line('M31 15Q35 8 40.5 12', 2.6), black(circle(20, 28, 14.5)), black(place(box(-4, -2.5, 8, 5, 0.6), 30.6, 16.4, 1, 45)), glint(arc(20, 28, 10, 188, 245), 2.6), line('M42 7.5V3.5M45 11H46M44.5 15.5L46 17M38 7L36.5 5', 2)]);
+add('cool', 'cards', 'Playing cards', 'game poker spade heart ace', [body(place(box(-10.5, -15, 21, 30, 2.5), 17.5, 25, 1, -12)), fill(place(HEART, 11, 16, 3)), body(place(box(-10.5, -15, 21, 30, 2.5), 30, 24, 1, 12)), black(place('M0 -7C2 -3 6 -1 6 2.5C6 6 2 6 .8 4L2 8H-2L-.8 4C-2 6 -6 6 -6 2.5C-6 -1 -2 -3 0 -7Z', 30, 24, 0.85, 12))]);
+add('cool', 'eight-ball', 'Eight ball', 'pool billiards game', [black(circle(24, 24, 19)), white(circle(24, 22, 9.4)), line('M24 21.6C20 21.6 20 16 24 16C28 16 28 21.6 24 21.6C19.4 21.6 19.4 28 24 28C28.6 28 28.6 21.6 24 21.6Z', 2.4), glint(arc(24, 24, 15.4, 200, 235))]);
+add('cool', 'atom', 'Atom', 'science physics school', [line([0, 60, 120].map((turn) => place(ROUND, 24, 24, [8, 20.5], turn)).join(''), 2.4), black(circle(24, 24, 2.2)), fill(circle(24, 3.6, 2.6), circle(41.6, 34, 2.6), circle(6.4, 34, 2.6))]);
+add('cool', 'potion', 'Science', 'flask chemistry lab potion', [body(round(3, [19, 6], [29, 6], [29, 19], [41, 43.5], [7, 43.5], [19, 19])), body(box(16.5, 3, 15, 4.5, 1.5)), fill('M14.4 31Q19 28.5 24 31Q29 33.5 33.6 31L39 42H9Z'), white(circle(19, 37, 2), circle(28, 38.5, 1.6)), fill(circle(25, 24.5, 1.5), circle(22, 19.5, 1.2))]);
+const row = (count, each) => Array.from({ length: count }, (_, i) => each(i));
+add('lines', 'line-dots', 'Dotted line', 'dots divider separator', [fill(...row(12, (i) => circle(4 + i * 8, 8, 2.2)))], [96, 16]);
+add('lines', 'line-dashes', 'Dashed line', 'dashes divider separator', [line(row(7, (i) => `M${3.5 + i * 13.6} 8h7.4`).join(''), 3.4)], [96, 16]);
+add('lines', 'line-double', 'Double line', 'two divider separator', [['l', 'M2 5.2H94', 3.4], ['l', 'M2 11.2H94', 1.8]], [96, 16]);
+add('lines', 'line-wave', 'Wavy line', 'wave water divider', [line(`M3 8${row(12, (i) => `q3.75 ${i % 2 ? 10 : -10} 7.5 0`).join('')}`, 2.8)], [96, 16]);
+add('lines', 'line-zigzag', 'Zigzag line', 'zig zag divider', [line(`M3 12${row(15, (i) => `L${9 + i * 6} ${i % 2 ? 12 : 4}`).join('')}`, 2.8)], [96, 16]);
+add('lines', 'line-scallop', 'Scalloped line', 'lace bumps divider cute', [line(`M3 11${row(9, () => 'a5 5 0 0 1 10 0').join('')}`, 2.6), fill(...row(9, (i) => circle(8 + i * 10, 11, 1.4)))], [96, 16]);
+add('lines', 'line-stitch', 'Stitches', 'sewn cross stitch divider handmade', [line(row(9, (i) => `M${5 + i * 10} 4.5l6 7m0 -7l-6 7`).join(''), 2.4)], [96, 16]);
+const tapered = 'M2 8Q20 6.6 36 6.6V9.4Q20 9.4 2 8ZM94 8Q76 6.6 60 6.6V9.4Q76 9.4 94 8Z';
+const tapers = fill(...tapered.split(/(?=M)/));
+add('lines', 'line-heart', 'Line with heart', 'love divider separator', [tapers, fill(place(HEART, 48, 8.4, 7.4))], [96, 16]);
+add('lines', 'line-star', 'Line with star', 'divider separator', [tapers, fill(place(starry(0, 0, 8, 0.8), 48, 8.6))], [96, 16]);
+add('lines', 'line-diamond', 'Line with diamond', 'divider separator', [tapers, fill(poly([48, 1.4], [54.6, 8], [48, 14.6], [41.4, 8]), circle(37.6, 8, 1.7), circle(58.4, 8, 1.7))], [96, 16]);
+add('lines', 'line-sparkle', 'Line with sparkle', 'divider separator magic twinkle', [tapers, fill(place(SPARK, 48, 8, 8), place(SPARK, 38.5, 8, 3), place(SPARK, 57.5, 8, 3))], [96, 16]);
+add('lines', 'line-paw', 'Line with paw', 'divider separator dog cat pet', [tapers, fill(twin([24, 8], [27.6, 11], [26.4, 14.6], [24, 14.2])).map(([how, path]) => [how, place(path, 24, 0)]), fill(...[[42.6, 7.4], [46, 3.6], [50, 3.6], [53.4, 7.4]].map(([x, y]) => oval(x, y, 1.6, 2.2)))], [96, 16]);
+add('lines', 'line-flourish', 'Flourish', 'swirl curl divider elegant vintage wedding', [line(['', 'other'].map((side) => { const path = curve([48, 10], [58, 4], [70, 6], [76, 12], [70, 14], [68, 9.5], [78, 5], [92, 8]); return side ? place(path, 96, 0, [-1, 1]) : path; }).join(''), 2.2), fill(poly([48, 1.6], [51.4, 5.6], [48, 9.6], [44.6, 5.6]), circle(93, 8, 1.7), circle(3, 8, 1.7))], [96, 16]);
+add('lines', 'line-hearts', 'Row of hearts', 'love divider valentine cute', [fill(...row(7, (i) => place(HEART, 7 + i * 13.67, 8.3, i % 2 ? 3.6 : 5.6)))], [96, 16]);
+add('lines', 'line-stars', 'Row of stars', 'divider night party cute', [fill(...row(7, (i) => (i % 2 ? circle(7 + i * 13.67, 8, 1.8) : place(starry(0, 0, 6.6, 0.6), 7 + i * 13.67, 8.4))))], [96, 16]);
+add('lines', 'line-flowers', 'Row of flowers', 'divider daisy blossom spring garden', [line('M3 8H93', 1.8), ...row(5, (i) => [glint(circle(10 + i * 19, 8, 6.6), 3), fill(...around(10 + i * 19, 8, 6, 4, (x, y) => circle(x, y, 2.3)).split(/(?=M)/), circle(10 + i * 19, 8, 3)), white(circle(10 + i * 19, 8, 1.9))]), fill(...row(4, (i) => place(LEAF, 17.5 + i * 19, 8, 5, -35)), ...row(4, (i) => place(LEAF, 21.5 + i * 19, 8, 5, 145)))], [96, 16]);
+add('lines', 'line-vine', 'Vine', 'leaves plant divider branch', [line(`M3 8${row(6, (i) => `q7.5 ${i % 2 ? 7 : -7} 15 0`).join('')}`, 2), fill(...row(6, (i) => [place(LEAF, 9 + i * 15, i % 2 ? 11 : 5, [9, 6.4], i % 2 ? 22 : -22), place(LEAF, 12.5 + i * 15, i % 2 ? 10.4 : 5.6, [8, 6], i % 2 ? -62 : 62)]).flat())], [96, 16]);
+add('lines', 'line-leaves', 'Laurel line', 'leaves divider olive branch wedding', [line('M4 8H42M54 8H92', 1.8), fill(...row(6, (i) => [place(LEAF, 12 + i * 5.8, 8, [8.4, 5.4], -135), place(LEAF, 12 + i * 5.8, 8, [8.4, 5.4], 135), place(LEAF, 84 - i * 5.8, 8, [8.4, 5.4], -45), place(LEAF, 84 - i * 5.8, 8, [8.4, 5.4], 45)]).flat(), circle(48, 8, 2.8))], [96, 16]);
+add('lines', 'line-paws', 'Paw prints', 'dog cat pet track divider', [fill(...row(6, (i) => { const [x, y] = [8 + i * 15.6, i % 2 ? 11.6 : 6.4]; return [place(ROUND, x, y, [2.7, 3.5]), ...[[1.2, -5], [4.4, -2], [4.4, 2], [1.2, 5]].map(([dx, dy]) => place(ROUND, x + dx, y + dy, [1.9, 1.35]))]; }).flat())], [96, 18]);
+add('lines', 'line-bunting', 'Bunting', 'flags garland party birthday divider', [line('M2 3.5Q48 12.5 94 3.5', 2), ...row(8, (i) => { const x = 8 + i * 11.4; const y = 3.5 + 9 * (x / 96) * (1 - x / 96) * 2; const flag = place(round(0.6, [-4.2, 0], [4.2, 0], [0, 10.5]), x, y, 1, (0.5 - x / 96) * 16); return i % 2 ? [['w', flag], ['s', flag, 1.8]] : [['f', flag], ['s', flag, 1.8]]; })], [96, 22]);
+add('lines', 'line-lights', 'Fairy lights', 'garland party christmas bulbs divider', [line('M2 4Q14 11 26 6.5T46 3T70 7.4T94 3', 2), ...row(8, (i) => { const x = 8 + i * 11.6; const y = [6.6, 7.4, 5.2, 2.6, 4.6, 7, 6, 3.2][i] - 0.4; const bulb = place(DROP, x, y + 6, [4.2, -4.2]); return i % 2 ? [['w', bulb], ['s', bulb, 1.8]] : [['f', bulb]]; })], [96, 20]);
+add('lines', 'line-music', 'Music staff', 'notes song divider', [line('M2 3H94M2 7H94M2 11H94M2 15H94M2 19H94', 1), fill(...[[16, 15], [34, 11], [44, 9], [66, 13], [82, 7]].map(([x, y]) => place(ROUND, x, y, [3.1, 2.3], -20))), line('M18.6 14V2.5M36.6 10V-.5M46.6 8V-2.5M36.6 1.5L46.6 -.5M68.6 12V1M84.6 6V-3', 1.6)].map((step) => (typeof step[0] === 'string' ? [step[0], place(step[1], 0, 4), step[2]] : step.map(([how, path, wide]) => [how, place(path, 0, 4), wide]))), [96, 26]);
+add('lines', 'line-heartbeat', 'Heartbeat line', 'pulse love health divider', [line('M2 9H28L32 5L36 13L41 2L46 16L49 9H56', 2.4), fill(place(HEART, 64, 9.2, 5.6)), line('M72 9H94', 2.4)], [96, 18]);
 add('lines', 'line-cut', 'Cut here', 'scissors cut coupon tear', [
-  line(circle(6, 3.6, 2.6), 2), line(circle(6, 12.4, 2.6), 2), line('M8.5 5L21 11.5M8.5 11L21 4.5', 2), ['l', Array.from({ length: 7 }, (_, i) => `M${27 + i * 10} 8h6`).join(''), 2.6],
+  line(circle(5, 3.6, 2.8), 1.9), line(circle(5, 13.4, 2.8), 1.9), line('M7.4 5.2L21.5 13M7.4 11.8L21.5 4', 2.2), line(row(7, (i) => `M${29 + i * 9.8} 8.5h4.6`).join(''), 2.4),
 ], [96, 16]);
-add('lines', 'line-arrow', 'Long arrow', 'direction pointer this way', [['l', 'M2 8H84', 4], fill(poly([82, 1], [95, 8], [82, 15]))], [96, 16]);
+add('lines', 'line-arrow', 'Long arrow', 'direction pointer this way', [line('M3 8H92M85 2L92.5 8L85 14', 3)], [96, 16]);
+add('lines', 'line-feather-arrow', 'Feathered arrow', 'boho direction indian bow divider', [line('M4 8H90', 2), fill(poly([86, 3], [95, 8], [86, 13], [88.4, 8])), line(row(5, (i) => `M${8 + i * 3.6} 8L${3.6 + i * 3.6} 3.4M${8 + i * 3.6} 8L${3.6 + i * 3.6} 12.6`).join(''), 1.8), fill(circle(48, 8, 2.6), circle(41, 8, 1.6), circle(55, 8, 1.6))], [96, 16]);
+add('lines', 'line-brush', 'Brush stroke', 'paint underline highlight', [fill('M3 11C22 5 60 3 93 5C94 5.6 93 6.6 91 6.8C70 6.6 50 7.6 34 9.8C52 8.6 68 8.8 82 10C83 10.6 82 11.4 80 11.4C54 10.4 28 11.6 5 14.4C2 14.4 1 12 3 11Z')], [96, 16]);
+add('lines', 'line-dots-fade', 'Fading dots', 'dots divider small big', [fill(...row(13, (i) => circle(6 + i * 7, 8, 3.4 - 0.42 * Math.abs(i - 6))))], [96, 16]);
+add('lines', 'line-grass', 'Grass', 'meadow garden lawn easter divider', [fill(...row(16, (i) => place(`M0 0Q1 -7 ${i % 3 ? 3 : -2} -${[13, 9, 11, 14, 8, 12, 10][i % 7]}Q4.6 -6 5 0Z`, 2 + i * 5.8, 17)), box(2, 16, 92, 2)), fill(circle(26, 4, 2.2), circle(70, 4.6, 2.2)), line('M26 5V16M70 5V16', 1.4)], [96, 19]);

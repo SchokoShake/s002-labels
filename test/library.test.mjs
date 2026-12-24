@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BORDERS } from '../web/borders.js';
 import { DESIGNS, GROUPS } from '../web/designs.js';
+import published from './published.json' with { type: 'json' };
 
 /** A path a browser draws in full: SVG stops at the first word it cannot read, without a complaint. */
 const drawable = ([how, path]) => 'fwsel'.includes(how) && /^M[\dA-Za-z\s.,-]+$/.test(path) && !/NaN|undefined|Infinity/.test(path);
@@ -22,4 +23,15 @@ test('every border can be drawn on labels from the smallest to the longest, in e
       }
     }
   }
+});
+
+/** Labels on people's devices, in files and in links name them; new ones are added to the list, none leave it. */
+test('every design and border that a label may name is still there, and as wide for its height', () => {
+  for (const [ratio, ids] of Object.entries(published.designs)) {
+    for (const id of ids.split(' ')) {
+      const [width, height] = DESIGNS.get(id)?.size ?? [];
+      assert.equal((height / width).toFixed(3), ratio, id);
+    }
+  }
+  for (const id of published.borders.split(' ')) assert.ok(BORDERS.has(id), id);
 });

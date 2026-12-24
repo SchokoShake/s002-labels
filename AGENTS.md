@@ -19,12 +19,14 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 - The service sends no cache headers, so a browser keeps a module it has loaded for hours. When a module that pages already load changes, give its import a new `?v=` (as `render.js` has), or a phone runs the new page with the old module.
 - From a browser on Android the S002 is reachable over Low Energy only: Web Serial needs a system pairing, and Android's settings do not pair the S002.
 
+- Labels on people's devices and in shared links name designs and borders by id: never remove or rename one, or change a design's proportions, and add new ones to `test/published.json`.
+
 ## Map
 
 - `web/index.html`: the label designer. `web/test/index.html`: the printer test page, kept for diagnosing the printer.
 - `web/s002.js`: message builder and reply reader. `web/pacing.js`: writes a job by the chip's allowance. `web/printer.js`: the designer's connection. `web/render.js`, `web/mono.js`: a label as dots.
-- `web/designs.js`, `web/borders.js`: the library's drawings, built with `web/art.js`; look at a changed one as dots on `web/test/library.html`. `web/snap.js`: aligning while dragging. `web/file.js`: labels as files.
-- `test/`: checks of the bytes, the black-and-white conversion, the pacing, the aligning, the label files, and that the library can be drawn. `s002-labels.service`: template for the user service.
+- `web/designs.js`, `web/borders.js`: the library's drawings, built with `web/art.js`; look at a changed one as dots on `web/test/library.html`. `web/qr.js`: the QR encoder. `web/snap.js`: aligning while dragging. `web/file.js`: labels as files. `web/share.js`: labels as links.
+- `test/`: checks of the bytes, the black-and-white conversion, the pacing, the aligning, the label files and links, the QR codes, and that the library can be drawn. `s002-labels.service`: template for the user service.
 - `.github/workflows/pages.yml`: every push to main runs the tests, then publishes `web/` at https://schokoshake.github.io/s002-labels/, so everything under `web/` is public.
 - `docs/vendor-app.md`: what the vendor app sends and how the printer's replies read; read it before changing messages or the way of writing.
 

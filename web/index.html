@@ -82,7 +82,7 @@ header button:disabled { opacity: .35; }
 #desk { max-height: 46dvh; overflow-y: auto; padding: .7rem .75rem .2rem; border-radius: 1rem 1rem 0 0; background: var(--desk); }
 .panel, #for-item { max-width: 40rem; margin-inline: auto; }
 .panel { display: grid; gap: .55rem; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .4rem; }
 .row .end { margin-left: auto; }
 .btn { min-height: var(--tap); padding: 0 1rem; border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); color: var(--ink); font-weight: 600; text-decoration: none; display: inline-grid; place-items: center; }
 .btn.go { border-color: var(--go); background: var(--go); color: var(--go-ink); }
@@ -104,7 +104,10 @@ textarea, input[type=text], input[type=search] {
   border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); font-size: 1.05rem; user-select: text; -webkit-user-select: text;
 }
 #find { flex: 1; width: auto; min-width: 0; }
-#for-frame .seg span { padding: 0 .55rem; }
+#for-label .btn { padding: 0 .8rem; }
+#for-frame .seg span { padding: 0 .4rem; }
+#qr-words { margin: 0; color: var(--soft); font-size: .92rem; }
+#qr-words.trouble { color: #a11a1a; font-weight: 600; }
 #for-item { position: sticky; bottom: -.2rem; padding: .55rem 0 .4rem; background: var(--desk); }
 
 #desk.browsing { display: grid; grid-template-rows: minmax(0, 1fr); height: 46dvh; overflow: hidden; }
@@ -131,10 +134,10 @@ textarea, input[type=text], input[type=search] {
 #shelf [aria-current=true] { outline: 3px solid var(--guide); outline-offset: -1px; }
 #shelf svg { width: 1.3rem; height: 1.3rem; }
 
-#tools, #run { display: flex; align-items: stretch; gap: .3rem; padding: .45rem max(.5rem, 50% - 20rem) calc(.6rem + env(safe-area-inset-bottom)); background: var(--desk); }
-#tools .add { flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: .1rem; min-width: 0; min-height: 3.4rem; border: 0; border-radius: .6rem; background: none; font-size: .75rem; font-weight: 600; }
+#tools, #run { display: flex; align-items: stretch; gap: .15rem; padding: .45rem max(.5rem, 50% - 20rem) calc(.6rem + env(safe-area-inset-bottom)); background: var(--desk); }
+#tools .add { flex: 1 1 0; padding: 0; display: grid; justify-items: center; align-content: center; gap: .1rem; min-width: 0; min-height: 3.4rem; border: 0; border-radius: .6rem; background: none; font-size: clamp(.58rem, 3.05vw, .75rem); font-weight: 600; }
 #times { min-width: var(--tap); border: 1px solid var(--rule); border-radius: .8rem; background: var(--field); font-weight: 700; font-variant-numeric: tabular-nums; }
-#print { flex: 1.4 1 0; min-height: 3.4rem; border: 0; border-radius: .8rem; background: var(--go); color: var(--go-ink); font-size: 1.15rem; font-weight: 800; }
+#print { flex: 1.3 1 0; margin-left: .2rem; min-height: 3.4rem; border: 0; border-radius: .8rem; background: var(--go); color: var(--go-ink); font-size: 1.15rem; font-weight: 800; }
 #run { align-items: center; gap: .75rem; min-height: 4.35rem; }
 #run div { flex: 1; display: grid; gap: .3rem; font-weight: 600; }
 #run progress { width: 100%; height: .6rem; accent-color: var(--ink); }
@@ -153,6 +156,8 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 #saved-list button { min-height: 3.7rem; padding: .3rem; border: 1px solid var(--rule); border-radius: .7rem; background: var(--field); font-weight: 600; }
 #saved-list li > :first-child { display: flex; align-items: center; gap: .7rem; text-align: left; overflow-wrap: anywhere; }
 #saved-list canvas { flex: none; height: 3rem; max-width: 45%; border-radius: .3rem; background: var(--mat); }
+
+#share-code { width: min(100%, 17rem, 46dvh); margin: 0 auto; border-radius: .7rem; image-rendering: pixelated; }
 
 #toast { inset: 4.2rem 0 auto; width: fit-content; max-width: calc(100% - 1.5rem); margin: 0 auto; padding: .7rem 1rem; border: 0; border-radius: .8rem; background: var(--ink); color: #fff; box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .3); }
 #toast button { margin-left: .8rem; padding: 0; border: 0; background: none; color: var(--go); font-weight: 700; }
@@ -209,7 +214,8 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
       <div class="row">
         <button class="btn" data-do="save-label">Save</button>
         <button class="btn" data-do="saved-labels">Open</button>
-        <button class="btn end" data-do="remove-label">Delete label</button>
+        <button class="btn" data-do="share-label">Share</button>
+        <button class="btn end" data-do="remove-label" aria-label="Delete label">Delete</button>
       </div>
     </div>
 
@@ -269,6 +275,12 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
       <label class="slide">Width<input type="range" name="w" min="24" max="576" step="6"><output data-of="w"></output></label>
     </div>
 
+    <div id="for-qr" class="panel" hidden>
+      <textarea name="text" rows="1" aria-label="What the code holds" placeholder="Link or text" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+      <label class="slide">Size<input type="range" name="w" min="72" max="576" step="6"><output id="qr-size"></output></label>
+      <p id="qr-words" role="status"></p>
+    </div>
+
     <div id="for-library" class="panel" hidden>
       <div class="row">
         <input type="search" id="find" aria-label="Search designs and borders" placeholder="Search: jar, heart, fragile …" autocomplete="off" enterkeyhint="search">
@@ -290,6 +302,7 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
     <button class="add" data-do="picture"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 4.5-4.5 4 4L15 13l5 5"/><circle cx="15.5" cy="9.5" r="1"/></svg>Picture</button>
     <button class="add" data-do="designs"><svg viewBox="0 0 24 24"><path d="m12 3.5 2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.1l-5.1 2.8L8 13.3 3.8 9.4l5.7-.7z"/></svg>Designs</button>
     <button class="add" data-do="frame"><svg viewBox="0 0 24 24"><rect x="4.5" y="6.5" width="15" height="11" rx="2.5"/></svg>Frame</button>
+    <button class="add" data-do="qr"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h5v5h-5zM14.5 4.5h5v5h-5zM4.5 14.5h5v5h-5zM14.5 14.5h.01M19.5 14.5v2.5M14.5 19.5h5"/></svg>QR</button>
     <button id="times" aria-label="Copies and darkness"></button>
     <button id="print">Print</button>
   </nav>
@@ -353,9 +366,16 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
   <div class="row"><button class="btn go" id="save-here">Save</button><button class="btn" id="save-file">Save as a file</button><button class="btn end" data-close>Cancel</button></div>
 </div></dialog>
 
+<dialog id="share"><div tabindex="-1" autofocus>
+  <h2 id="share-name"></h2>
+  <canvas id="share-code" role="img" aria-label="The link as a code to scan"></canvas>
+  <p id="share-words"></p>
+  <div class="row"><button class="btn go" id="share-send">Send</button><button class="btn" id="share-copy">Copy link</button><button class="btn" id="share-file">Save the file</button><button class="btn end" data-close>Close</button></div>
+</div></dialog>
+
 <dialog id="saved"><div tabindex="-1" autofocus>
   <h2>Saved labels</h2>
-  <p id="saved-none">Nothing is saved yet. Save keeps the label on the screen under a name. Saved as a file, it can go to another device and be opened there.</p>
+  <p id="saved-none">Nothing is saved yet. Save keeps the label on the screen under a name. A label that someone shares with you is kept here too.</p>
   <ul id="saved-list"></ul>
   <div class="row"><button class="btn" id="load">Open a file</button><button class="btn" id="backup">All as one file</button></div>
   <button class="btn go" data-close>Done</button>
@@ -363,22 +383,24 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 
 <div id="toast" popover="manual" role="status"><span></span><button hidden>Undo</button></div>
 <input type="file" id="file" accept="image/*" hidden>
-<input type="file" id="load-file" accept=".json,application/json" hidden>
+<input type="file" id="load-file" accept=".json,.html,application/json,text/html" hidden>
 
 <script type="module">
-import { BORDERS } from './borders.js';
-import { DESIGNS, GROUPS } from './designs.js';
-import { FILE_ENDING, pack, unpack } from './file.js';
+import { BORDERS } from './borders.js?v=2';
+import { DESIGNS, GROUPS } from './designs.js?v=2';
+import { FILE_ENDING, pack, unpack } from './file.js?v=2';
 import { turned } from './mono.js';
 import { printerLink } from './printer.js';
-import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=2';
+import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=3';
 import { DOTS, packRows } from './s002.js';
+import { PAGE_ENDING, fitsLink, fromLink, toLink, toPage } from './share.js';
 import { aligner } from './snap.js';
 
 const EDGE = 2 * MM;
 const BETWEEN_COPIES = 3 * MM;
 const STRIP_FEED = 2 * MM;
-const LEAST = { text: 18, picture: 24, design: 24, line: 24 };
+const LEAST = { text: 18, picture: 24, design: 24, line: 24, qr: 72 };
 /** How far a finger travels, in screen pixels, while a dragged item rests on a line it lines up with. */
 const HOLD = 7;
 
@@ -396,9 +418,13 @@ function saved(key, fallback) {
   }
 }
 
+/** The labels as this tab last read or wrote them; see fresh(). */
+const mine = Object.fromEntries(['s002.labels', 's002.saved'].map((key) => [key, localStorage.getItem(key)]));
+
 function keep(key, value) {
   try {
     localStorage.setItem(key, value);
+    if (key in mine) mine[key] = value;
     return true;
   } catch {
     toast('This device has no room left for the page. Delete a label that holds a picture.');
@@ -494,7 +520,7 @@ function place() {
 }
 
 function pick(id) {
-  const kept = label.items.filter((item) => item.type !== 'text' || item.text.trim() || item.id === id);
+  const kept = label.items.filter((item) => !('text' in item) || item.text.trim() || item.id === id);
   if (kept.length < label.items.length) {
     label.items = kept;
     repaint();
@@ -524,8 +550,22 @@ function fill() {
     $('corners').hidden = !BORDERS.get(style)?.round;
     for (const one of $('styles').children) one.setAttribute('aria-pressed', one.dataset.border === style);
   }
+  if (item.type === 'qr') tellQr(item);
   for (const output of document.querySelectorAll('[data-count] output')) output.textContent = COUNTS[output.parentElement.dataset.count].show();
   $('times').textContent = `${copies}×`;
+}
+
+/** Says whether a phone can read the picked code at its size, and how small its text could go. */
+function tellQr(item) {
+  const box = draw(label, sourceOf, repaint).boxes.get(item.id);
+  const [text, least] = [item.text.trim(), smallest(item.text)];
+  const trouble = Boolean(text) && !(box.dots >= LEAST_DOTS);
+  $('qr-size').textContent = mm(box.w);
+  $('qr-words').classList.toggle('trouble', trouble);
+  $('qr-words').textContent = !text ? 'A phone that scans the code gets what you type here.'
+    : !least ? 'This is too much for a code on a label. Shorten it.'
+      : trouble ? `Too small for a phone to read. This text needs ${mm(least)}: make the code larger or the text shorter.`
+        : `Large enough to scan. The smallest for this text is ${mm(least)}.${/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text) ? ' For a link that opens by itself, put https:// in front.' : ''}`;
 }
 
 /** Ends a change: it becomes a step to undo, is saved on the device, and shows in the row of labels. */
@@ -568,7 +608,7 @@ function shelf() {
   }));
 }
 
-const nameOf = (one) => one.name ?? one.items.find((item) => item.text)?.text.split('\n')[0].slice(0, 40) ?? 'Label';
+const nameOf = (one) => one.name ?? one.items.find((item) => item.type === 'text' && item.text)?.text.split('\n')[0].slice(0, 40) ?? 'Label';
 
 function open(next) {
   settle();
@@ -650,6 +690,14 @@ const DO = {
     $('text').select();
   },
   picture: () => $('file').click(),
+  /** A code goes to the right edge, beside what is there, and into the middle of an empty label. */
+  qr() {
+    const [width, height] = sizeOf(label);
+    const w = Math.min(15 * MM, width, height);
+    const alone = label.items.every((item) => item.type === 'frame');
+    add({ type: 'qr', text: '', x: Math.round(alone ? (width - w) / 2 : width - EDGE - w), y: Math.round((height - w) / 2), w });
+    $('for-qr').querySelector('textarea').focus();
+  },
   /** A frame without a style is the plain line. */
   frame(style) {
     add({ type: 'frame', inset: MM + 18 * label.items.filter((item) => item.type === 'frame').length, thick: 6, round: 36, ...(style && { style }) });
@@ -703,6 +751,7 @@ const DO = {
     tellSave();
     $('save').showModal();
   },
+  'share-label': () => share(),
   'saved-labels'() {
     listSaved();
     $('saved').showModal();
@@ -816,12 +865,25 @@ $('desk').addEventListener('input', ({ target }) => {
     const box = shown.boxes.get(item.id);
     scaleItem({ item, was: { ...item }, box }, value / item[target.name], [box.x + box.w / 2, box.y + box.h / 2]);
   } else item[target.name] = value;
+  if (item.type === 'qr' && target.name === 'text') {
+    const more = Math.min(smallest(value) ?? 0, ...sizeOf(label)) - item.w;
+    if (more > 0) Object.assign(item, { w: item.w + more, x: clamp(Math.round(item.x - more / 2), 0, sizeOf(label)[0] - item.w - more), y: clamp(Math.round(item.y - more / 2), 0, sizeOf(label)[1] - item.w - more) });
+  }
   fill();
   paintWithRoom(item);
 });
 $('desk').addEventListener('change', settle);
 $('undo').onclick = undo;
 document.addEventListener('visibilitychange', settle);
+/**
+ * A shared link opens in a tab of its own, and each tab writes all labels at once: one that comes back to the front
+ * after another has written starts over with what is stored, or its next change would undo the other's.
+ */
+function fresh() {
+  if (!job && !document.hidden && Object.keys(mine).some((key) => localStorage.getItem(key) !== mine[key])) location.reload();
+}
+document.addEventListener('visibilitychange', fresh);
+addEventListener('focus', fresh);
 
 $('file').addEventListener('change', async () => {
   const [file] = $('file').files;
@@ -889,7 +951,7 @@ function scaleItem({ item, was, box }, by, [pinX, pinY], [slideX, slideY] = [0, 
   item[grows] = clamp(Math.round(was[grows] * by), LEAST[item.type], 2400);
   const factor = item[grows] / was[grows];
   item.x = Math.round(pinX + (box.x - pinX) * factor + (was.x - box.x) * factor + slideX);
-  item.y = Math.round(item.type === 'line' ? was.y + slideY : pinY + (box.y - pinY) * factor + slideY);
+  item.y = Math.round(item.type === 'line' ? was.y + slideY : pinY + (box.y - pinY) * factor + (was.y - box.y) * factor + slideY);
   if ('ratio' in item) item.h = Math.round(item.w * item.ratio);
 }
 
@@ -972,7 +1034,7 @@ function release(event) {
   $('down').hidden = $('level').hidden = true;
   if (kind === 'miss') pick(null);
   else if (!moved && under !== item) pick(under.id);
-  else if (!moved && again && kind === 'drag' && item.type === 'text') $('text').focus();
+  else if (!moved && again && kind === 'drag' && 'text' in item) $(`for-${item.type}`).querySelector('textarea').focus();
   settle();
 }
 $('paper').addEventListener('pointerup', release);
@@ -1122,14 +1184,56 @@ function listSaved() {
   }));
 }
 
-/** Hands the browser a file of saved labels to keep or send on, each with the pictures it shows. */
-function download(name, ones) {
-  const text = pack(ones.map((one) => ({ ...one, pictures: Object.fromEntries(one.label.items.filter((item) => item.picture).map((item) => [item.picture, sourceOf(item.picture)])) })));
+/** The file's text for labels, each with the pictures it shows. */
+const packed = (ones) => pack(ones.map((one) => ({ ...one, pictures: Object.fromEntries(one.label.items.filter((item) => item.picture).map((item) => [item.picture, sourceOf(item.picture)])) })));
+const fileName = (name, ending) => `${name.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'label'}${ending}`;
+
+/** Hands the browser a file to keep or send on. */
+function download(file) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  link.download = `${name.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'label'}${FILE_ENDING}`;
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+const labelFile = (name, ones) => new File([packed(ones)], fileName(name, FILE_ENDING), { type: 'application/json' });
+
+/**
+ * Opens the phone's share sheet with a link that holds the label, or with a file when a picture makes it too large
+ * for one. The sheet lies over a dialog with the link as a code and the ways that need no share sheet.
+ */
+async function share() {
+  settle();
+  if (!label.items.length) return toast('This label is still empty.');
+  const name = nameOf(label);
+  const link = await toLink(packed([{ name, label: JSON.parse(plain(label)) }]));
+  const short = fitsLink(link);
+  const file = new File([toPage(name, link)], fileName(name, PAGE_ENDING), { type: 'text/html' });
+  const what = short ? { title: name, text: `“${name}”, a label for the S002 printer:`, url: link } : { files: [file], title: name };
+  const code = short ? encode(link, 'L') : null;
+  $('share-name').textContent = `Share “${name}”`;
+  $('share-words').textContent = short
+    ? `${code ? 'Another phone can scan this. ' : ''}The link holds the label itself, nothing is stored online.`
+    : 'A picture is too large for a link, so this label goes as a file. It opens in this page with a tap.';
+  $('share-send').hidden = !navigator.canShare?.(what);
+  $('share-copy').hidden = !short;
+  $('share-file').hidden = short;
+  $('share-code').hidden = !code;
+  if (code) {
+    const size = code.size + 2 * QUIET;
+    const dots = new Uint8Array(size * size);
+    code.grid.forEach((dark, at) => { dots[(QUIET + Math.floor(at / code.size)) * size + QUIET + (at % code.size)] = dark; });
+    show($('share-code'), { width: size, height: size, dots });
+  }
+  const send = () => navigator.share(what).then(() => $('share').close(), (error) => error.name !== 'AbortError' && toast('The share sheet did not open. Tap Send once more.'));
+  $('share-send').onclick = send;
+  $('share-copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Link copied.'), () => toast('The browser did not let the page copy.'));
+  $('share-file').onclick = () => {
+    download(file);
+    toast('The file is with this device\'s downloads.');
+  };
+  $('share').showModal();
+  if (!$('share-send').hidden) send();
 }
 
 $('name').oninput = tellSave;
@@ -1144,45 +1248,86 @@ $('save-file').onclick = () => {
   const name = $('name').value.trim();
   if (!save(name)) return;
   $('save').close();
-  download(name, [saves[0]]);
+  download(labelFile(name, [saves[0]]));
   toast(`Saved as “${name}”. The file is with this device's downloads.`);
 };
-$('backup').onclick = () => download('S002 labels', saves);
+$('backup').onclick = () => download(labelFile('S002 labels', saves));
 $('load').onclick = () => $('load-file').click();
 
+const readable = (address) => new Promise((resolve, reject) => {
+  const image = new Image();
+  image.onload = () => (Math.max(image.naturalWidth, image.naturalHeight) <= 4096 ? resolve() : image.onerror());
+  image.onerror = () => reject(new Error('A picture in this label cannot be read.'));
+  image.src = address;
+});
+
 /**
- * Takes the labels of a file into the saved ones. A label that is saved already is not saved twice, and one whose
- * name is taken by another label gets a number behind its name. A file with one label opens it.
+ * Takes labels from a file or a link into the saved ones, and opens a single one. Nothing that is here is replaced: a
+ * label that is saved already is not saved twice, and one whose name is taken by another gets a number behind its
+ * name. Each is drawn once before it is kept, since the page draws all it keeps whenever it starts.
  */
+async function take(text) {
+  const read = unpack(text);
+  await Promise.all(read.flatMap((one) => Object.values(one.pictures)).map(readable));
+  const before = label;
+  const added = [];
+  const taken = read.map(({ name, label: one, pictures: sent }) => {
+    const keys = new Map(Object.entries(sent).map(([key, address]) => [key, sourceOf(key) === address ? key : uid()]));
+    for (const [key, own] of keys) {
+      if (own !== key && !keep(`s002.picture.${own}`, sent[key])) throw new Error('This device has no room left for the pictures in this label.');
+    }
+    for (const item of one.items.filter((each) => each.picture)) item.picture = keys.get(item.picture);
+    draw(one, sourceOf, () => {});
+    const same = [...added, ...saves].find((other) => plain(other.label) === plain(one));
+    if (same) return same;
+    let free = name;
+    for (let count = 2; [...added, ...saves].some((other) => other.name === free); count++) free = `${name} ${count}`;
+    added.push({ name: free, label: one });
+    return added.at(-1);
+  });
+  if (!keep('s002.saved', JSON.stringify([...added, ...saves]))) throw new Error('This device has no room left for this label.');
+  saves.unshift(...added);
+  for (const sheet of document.querySelectorAll('dialog[open]')) sheet.close();
+  const without = (list, one) => list.includes(one) && list.splice(list.indexOf(one), 1);
+  const undone = () => {
+    for (const one of added) without(saves, one);
+    keep('s002.saved', JSON.stringify(saves));
+  };
+  if (taken.length > 1) return toast(`${taken.length} labels are with your saved labels now.`, added.length ? undone : null);
+  const there = new Set(labels);
+  load(taken[0]);
+  const opened = label;
+  toast(`Opened “${taken[0].name}”. ${added.length ? 'It is with your saved labels.' : 'You had it already.'}`, added.length ? () => {
+    undone();
+    if (!there.has(opened)) without(labels, opened);
+    open(before);
+  } : null);
+}
+
 $('load-file').addEventListener('change', async () => {
   const [file] = $('load-file').files;
   $('load-file').value = '';
   if (!file) return;
   try {
-    const read = unpack(await file.text());
-    const taken = read.map(({ name, label: one, pictures: sent }) => {
-      const keys = new Map(Object.entries(sent).map(([key, address]) => [key, sourceOf(key) === address ? key : uid()]));
-      for (const [key, mine] of keys) {
-        if (mine !== key && !keep(`s002.picture.${mine}`, sent[key])) throw new Error('This device has no room left for the pictures in this file.');
-      }
-      for (const item of one.items.filter((each) => each.picture)) item.picture = keys.get(item.picture);
-      const same = saves.find((other) => plain(other.label) === plain(one));
-      if (same) return same;
-      let free = name;
-      for (let count = 2; saves.some((other) => other.name === free); count++) free = `${name} ${count}`;
-      saves.unshift({ name: free, label: one });
-      return saves[0];
-    });
-    keep('s002.saved', JSON.stringify(saves));
-    listSaved();
-    if (taken.length > 1) return toast(`${taken.length} labels from the file are with the saved labels now.`);
-    load(taken[0]);
-    $('saved').close();
-    toast(`Opened “${taken[0].name}” from the file.`);
+    const text = await file.text();
+    await take(await fromLink(text) ?? text);
   } catch (error) {
     toast(error.message);
   }
 });
+
+/** Opens the label a shared link holds. The link is cleared first, so that loading the page again does not take it twice. */
+async function receive() {
+  const sent = location.hash;
+  if (!sent.startsWith('#label=')) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    await take(await fromLink(sent) ?? '');
+  } catch (error) {
+    toast(error.message);
+  }
+}
+addEventListener('hashchange', receive);
 
 $('printer').onclick = () => $('settings').showModal();
 $('connect').onclick = () => (printer.state === 'off' ? ready().catch(failed) : printer.disconnect());
@@ -1221,6 +1366,7 @@ pick(null);
 fit();
 paint();
 shelf();
+receive();
 </script>
 </body>
 </html>
