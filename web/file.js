@@ -12,13 +12,18 @@ const thick = oneOf(3, 6, 14);
 const ratio = number(0.01, 100);
 
 /** What an item of each type must hold to be drawn; a file is foreign, and one bad number can hang the page. */
-const ITEMS = {
+const ITEMS = new Map(Object.entries({
   text: { text: words, x: place, y: place, size: span, weight: oneOf(400, 700, 900), align: oneOf('left', 'center', 'right') },
   picture: { picture: words, ratio, method: oneOf('photo', 'pattern', 'solid'), light: number(-100, 100), x: place, y: place, w: span, h: span },
   design: { design: words, ratio, turn: oneOf(0, 1, 2, 3), x: place, y: place, w: span, h: span },
   frame: { inset: number(0, 288), thick, round: oneOf(0, 36), style: (value) => value === undefined || words(value) },
   line: { x: place, y: place, w: span, thick },
-};
+  qr: { text: words, x: place, y: place, w: span },
+}));
+/** A picture's address may only be a picture's own bytes; an SVG could hold more than that. */
+const PICTURE = /^data:image\/(jpeg|png|webp|gif);base64,[\w+/]+=*$/;
+const MOST_LABELS = 500;
+const MOST_ITEMS = 200;
 
 export const FILE_ENDING = '.s002.json';
 
@@ -37,15 +42,16 @@ export function unpack(text) {
   } catch {
     // Falls through to the same words as a file of another kind.
   }
-  if (file?.['s002-labels'] !== 1 || !Array.isArray(file.labels)) throw new Error('This file does not hold labels from this page.');
-  const labels = file.labels.filter((one) => Array.isArray(one?.label?.items) && number(10, 200)(one.label.length)).map(({ name, label, pictures }) => {
-    const kept = Object.fromEntries(Object.entries(pictures ?? {}).filter(([, address]) => typeof address === 'string' && address.startsWith('data:image/')));
-    const items = label.items
-      .filter((item) => ITEMS[item?.type] && Object.entries(ITEMS[item.type]).every(([field, fits]) => fits(item[field])))
-      .filter((item) => item.type !== 'picture' || item.picture in kept)
-      .map((item) => Object.fromEntries(['type', ...Object.keys(ITEMS[item.type])].filter((field) => item[field] !== undefined).map((field) => [field, item[field]])));
-    return { name: (typeof name === 'string' && name.trim().slice(0, 40)) || 'Label', label: { length: Math.round(label.length), wide: label.wide ? 1 : 0, items }, pictures: kept };
+  if (file?.['s002-labels'] !== 1 || !Array.isArray(file.labels)) throw new Error('This does not hold a label from this page.');
+  const labels = file.labels.slice(0, MOST_LABELS).filter((one) => Array.isArray(one?.label?.items) && number(10, 200)(one.label.length)).map(({ name, label, pictures }) => {
+    const sent = new Map(Object.entries(pictures ?? {}).filter(([, address]) => typeof address === 'string' && PICTURE.test(address)));
+    const items = label.items.slice(0, MOST_ITEMS)
+      .filter((item) => ITEMS.has(item?.type) && Object.entries(ITEMS.get(item.type)).every(([field, fits]) => fits(item[field])))
+      .filter((item) => item.type !== 'picture' || sent.has(item.picture))
+      .map((item) => Object.fromEntries(['type', ...Object.keys(ITEMS.get(item.type))].filter((field) => item[field] !== undefined).map((field) => [field, item[field]])));
+    const shown = [...sent].filter(([key]) => items.some((item) => item.picture === key));
+    return { name: (typeof name === 'string' && name.trim().slice(0, 40)) || 'Label', label: { length: Math.round(label.length), wide: label.wide ? 1 : 0, items }, pictures: Object.fromEntries(shown) };
   });
-  if (!labels.length) throw new Error('This file holds no label that this page can read.');
+  if (!labels.length) throw new Error('This holds no label that this page can read.');
   return labels;
 }

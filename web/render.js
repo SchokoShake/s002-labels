@@ -1,6 +1,7 @@
-import { BORDERS } from './borders.js';
-import { DESIGNS } from './designs.js';
+import { BORDERS } from './borders.js?v=2';
+import { DESIGNS } from './designs.js?v=2';
 import { brightness, toDots } from './mono.js';
+import { QUIET, fitted } from './qr.js';
 import { DOTS } from './s002.js';
 
 export const MM = 12;
@@ -123,6 +124,19 @@ const KINDS = {
   line(item) {
     pen.fillRect(item.x, item.y, item.w, item.thick);
     return { x: item.x, y: item.y, w: item.w, h: item.thick };
+  },
+  /** A code is made of whole dots, so it is a little smaller than `w`. The white edge it needs belongs to its box. */
+  qr(item) {
+    const code = item.text.trim() ? fitted(item.text, item.w) : null;
+    const w = code ? code.dots * (code.size + 2 * QUIET) : item.w;
+    const [x, y] = [item.x, item.y].map((from) => Math.round(from + (item.w - w) / 2));
+    if (code) {
+      pen.fillStyle = '#fff';
+      pen.fillRect(x, y, w, w);
+      pen.fillStyle = '#000';
+      code.grid.forEach((dark, at) => dark && pen.fillRect(x + (QUIET + (at % code.size)) * code.dots, y + (QUIET + Math.floor(at / code.size)) * code.dots, code.dots, code.dots));
+    }
+    return { x, y, w, h: w, dots: code?.dots };
   },
 };
 
