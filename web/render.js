@@ -1,8 +1,9 @@
 import { BORDERS } from './borders.js?v=2';
 import { DESIGNS } from './designs.js?v=2';
-import { brightness, toDots } from './mono.js';
+import { brightness, toDots } from './mono.js?v=2';
 import { QUIET, fitted } from './qr.js';
 import { DOTS } from './s002.js';
+import { boundsOf, directionOf } from './turn.js';
 
 export const MM = 12;
 const FONT = 'system-ui, Roboto, sans-serif';
@@ -44,6 +45,12 @@ function ink(steps) {
   }
 }
 
+function turnPen(ctx, angle) {
+  const [along, across] = directionOf(angle);
+  ctx.transform(along, across, -across, along, 0, 0);
+}
+
+/** Each draws an item as if it lay straight, with the pen already turned, and returns the straight item's box. */
 const KINDS = {
   text(item) {
     pen.font = `${item.weight} ${item.size}px ${FONT}`;
@@ -54,7 +61,10 @@ const KINDS = {
     const w = Math.max(item.size / 2, ...lines.map((line) => pen.measureText(line).width));
     return { x: item.x - (item.align === 'center' ? w / 2 : item.align === 'right' ? w : 0), y: item.y, w, h: lines.length * height };
   },
-  /** A picture becomes dots at the size it prints, and is laid down as those dots: scaling them afterwards would blur them. */
+  /**
+   * A picture becomes dots at the size and the angle it prints, and is laid down as those dots: scaling or turning
+   * them afterwards would blur them.
+   */
   picture(item, width, height, sources, redraw) {
     let image = loading.get(item.picture);
     if (!image) {
@@ -64,28 +74,38 @@ const KINDS = {
     }
     if (!image.complete) image.addEventListener('load', redraw, { once: true });
     else if (image.naturalWidth) {
-      const made = `${item.w} ${item.h} ${item.method} ${item.light}`;
+      const { angle = 0 } = item;
+      const made = `${item.w} ${item.h} ${item.method} ${item.light} ${angle}`;
       let dots = converted.get(item);
       if (dots?.made !== made) {
-        dots = new OffscreenCanvas(item.w, item.h);
+        const box = boundsOf({ x: 0, y: 0, w: item.w, h: item.h }, { x: 0, y: 0, angle });
+        const [left, top] = [Math.floor(box.x), Math.floor(box.y)];
+        dots = new OffscreenCanvas(Math.ceil(box.x + box.w) - left, Math.ceil(box.y + box.h) - top);
         const ctx = dots.getContext('2d');
+        ctx.translate(-left, -top);
+        turnPen(ctx, angle);
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, item.w, item.h);
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(image, 0, 0, item.w, item.h);
-        const data = ctx.getImageData(0, 0, item.w, item.h);
-        const black = toDots(brightness(data.data), item.w, item.method, item.light);
+        const data = ctx.getImageData(0, 0, dots.width, dots.height);
         const pixels = new Uint32Array(data.data.buffer);
+        const covered = pixels.map((pixel) => pixel >>> 31);
+        const black = toDots(brightness(data.data), dots.width, item.method, item.light, covered);
         for (let at = 0; at < pixels.length; at++) pixels[at] = black[at] ? 0xff000000 : 0;
         ctx.putImageData(data, 0, 0);
-        dots.made = made;
+        Object.assign(dots, { made, left, top });
         converted.set(item, dots);
       }
-      pen.drawImage(dots, item.x, item.y);
+      pen.resetTransform();
+      pen.drawImage(dots, item.x + dots.left, item.y + dots.top);
     }
     return { x: item.x, y: item.y, w: item.w, h: item.h };
   },
-  /** A design fills its box; `turn` counts quarter turns clockwise, and the box is the turned design's. */
+  /**
+   * A design fills its box. `turn` counts quarter turns clockwise, and the box is the turned design's; designs have it
+   * from before items had an `angle`, which comes on top.
+   */
   design(item) {
     const design = DESIGNS.get(item.design);
     if (design) {
@@ -141,14 +161,25 @@ const KINDS = {
 };
 
 /**
- * Draws a label and returns the dots that print (1 = black), with the box of every item for touching it.
+ * Draws a label and returns the dots that print (1 = black), with the box of every item for touching it: the straight
+ * item's, and as `bounds` the upright one around the item as it is turned.
  * `sources(key)` gives a picture's address; `redraw` is called once a picture that was still loading can be drawn.
  */
 export function draw(label, sources, redraw) {
   const [width, height] = sizeOf(label);
   blank(width, height);
   const boxes = new Map();
-  for (const item of label.items) boxes.set(item.id, KINDS[item.type](item, width, height, sources, redraw));
+  for (const item of label.items) {
+    pen.save();
+    if (item.angle) {
+      pen.translate(item.x, item.y);
+      turnPen(pen, item.angle);
+      pen.translate(-item.x, -item.y);
+    }
+    const box = KINDS[item.type](item, width, height, sources, redraw);
+    pen.restore();
+    boxes.set(item.id, { ...box, bounds: boundsOf(box, item) });
+  }
   return { ...dotsOf(width, height), boxes };
 }
 

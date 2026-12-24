@@ -29,6 +29,17 @@ test('photo and pattern keep a grey as dark as it is, and leave black black and 
   assert.ok(Math.abs(share(toDots(field(191), 64, 'photo', -25)) - 0.375) < 0.02, 'darker by a quarter of the slider');
 });
 
+test('outside a turned picture nothing prints, however dark it is set, and the picture is the same as without it', () => {
+  const picture = Uint8ClampedArray.from({ length: 32 * 64 }, (_, at) => (at * 7) % 256);
+  const inside = Uint8Array.from({ length: 64 * 64 }, (_, at) => (at % 64 < 32 ? 0 : 1));
+  const gray = Uint8ClampedArray.from(inside, (is, at) => (is ? picture[Math.floor(at / 64) * 32 + (at % 64) - 32] : 255));
+  for (const method of ['photo', 'pattern', 'solid']) for (const lighter of [-100, 40]) {
+    const dots = toDots(gray, 64, method, lighter, inside);
+    assert.equal(share(dots.filter((_, at) => !inside[at])), 0, method);
+    assert.deepEqual(dots.filter((_, at) => inside[at]), toDots(picture, 32, method, lighter), method);
+  }
+});
+
 test('a quarter turn clockwise puts the left edge on top', () => {
   assert.deepEqual([...turned(Uint8Array.from([1, 2, 3, 4, 5, 6]), 3)], [4, 1, 5, 2, 6, 3]);
 });

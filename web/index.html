@@ -106,9 +106,11 @@ textarea, input[type=text], input[type=search] {
 #find { flex: 1; width: auto; min-width: 0; }
 #for-label .btn { padding: 0 .8rem; }
 #for-frame .seg span { padding: 0 .4rem; }
-#qr-words { margin: 0; color: var(--soft); font-size: .92rem; }
+/* Its words change with the code's size; without room for the longest, the label would move under the fingers. */
+#qr-words { min-height: 3lh; margin: 0; color: var(--soft); font-size: .92rem; }
 #qr-words.trouble { color: #a11a1a; font-weight: 600; }
 #for-item { position: sticky; bottom: -.2rem; padding: .55rem 0 .4rem; background: var(--desk); }
+#for-item .btn { padding: 0 clamp(.45rem, 12.5vw - 2.05rem, 1rem); }
 
 #desk.browsing { display: grid; grid-template-rows: minmax(0, 1fr); height: 46dvh; overflow: hidden; }
 #for-library { grid-template-rows: auto auto minmax(0, 1fr); width: 100%; }
@@ -271,7 +273,6 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
     </div>
 
     <div id="for-design" class="panel" hidden>
-      <div class="row"><button class="btn" data-do="turn">Turn</button></div>
       <label class="slide">Width<input type="range" name="w" min="24" max="576" step="6"><output data-of="w"></output></label>
     </div>
 
@@ -292,6 +293,7 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 
     <div id="for-item" class="row" hidden>
       <button class="btn" data-do="copy">Duplicate</button>
+      <button class="btn" data-do="turn" id="turn">Turn</button>
       <button class="btn" data-do="remove">Delete</button>
       <button class="btn end" data-do="done">Done</button>
     </div>
@@ -388,14 +390,15 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 <script type="module">
 import { BORDERS } from './borders.js?v=2';
 import { DESIGNS, GROUPS } from './designs.js?v=2';
-import { FILE_ENDING, pack, unpack } from './file.js?v=2';
-import { turned } from './mono.js';
+import { FILE_ENDING, pack, unpack } from './file.js?v=3';
+import { turned } from './mono.js?v=2';
 import { printerLink } from './printer.js';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
-import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=3';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=4';
 import { DOTS, packRows } from './s002.js';
 import { PAGE_ENDING, fitsLink, fromLink, toLink, toPage } from './share.js';
 import { aligner } from './snap.js';
+import { boundsOf, carry, setAngle, toNextStraight, toStraight, twist } from './turn.js';
 
 const EDGE = 2 * MM;
 const BETWEEN_COPIES = 3 * MM;
@@ -403,6 +406,8 @@ const STRIP_FEED = 2 * MM;
 const LEAST = { text: 18, picture: 24, design: 24, line: 24, qr: 72 };
 /** How far a finger travels, in screen pixels, while a dragged item rests on a line it lines up with. */
 const HOLD = 7;
+/** How many degrees two fingers turn while an item rests on a right angle. */
+const HOLD_TURN = 6;
 
 const $ = (id) => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -508,8 +513,11 @@ function place() {
   const box = item && shown?.boxes.get(item.id);
   $('pick').hidden = !box;
   if (box) {
-    Object.assign($('pick').style, { left: `${box.x * scale}px`, top: `${box.y * scale}px`, width: `${box.w * scale}px`, height: `${box.h * scale}px` });
-    $('grip').hidden = item.type === 'frame';
+    Object.assign($('pick').style, {
+      left: `${box.x * scale}px`, top: `${box.y * scale}px`, width: `${box.w * scale}px`, height: `${box.h * scale}px`,
+      transformOrigin: `${(item.x - box.x) * scale}px ${(item.y - box.y) * scale}px`, rotate: `${item.angle ?? 0}deg`,
+    });
+    $('grip').hidden = $('turn').hidden = item.type === 'frame';
   }
   const lost = `${Math.abs(settings.shift) * scale}px`;
   const far = settings.shift > 0;
@@ -634,13 +642,13 @@ function resize(change) {
   change();
   const after = sizeOf(label);
   for (const item of label.items) {
-    const box = shown.boxes.get(item.id);
+    const box = shown.boxes.get(item.id).bounds;
     [['x', 'w'], ['y', 'h']].forEach(([place, span], axis) => {
       if (!(place in item)) return;
       const grown = after[axis] - before[axis];
       const middle = box[place] + box[span] / 2;
       const centred = Math.abs(middle - before[axis] / 2) < 2;
-      if (centred && item.type === 'line' && axis === 0) item.w = Math.max(LEAST.line, item.w + grown);
+      if (centred && item.type === 'line' && axis === 0 && !item.angle) item.w = Math.max(LEAST.line, item.w + grown);
       else item[place] += Math.round(clamp(middle + (centred ? grown / 2 : middle > before[axis] / 2 ? grown : 0), 0, after[axis]) - middle);
     });
   }
@@ -661,7 +669,7 @@ const COUNTS = {
 /** Paints, and lengthens a label across the roll that a text has outgrown; one along the roll cannot grow that way. */
 function paintWithRoom(item) {
   paint();
-  const box = shown.boxes.get(item.id);
+  const box = shown.boxes.get(item.id).bounds;
   const needs = Math.min(200, Math.ceil((box.y + box.h + EDGE) / MM));
   if (item.type !== 'text' || label.wide || needs <= label.length) return;
   label.length = needs;
@@ -682,7 +690,7 @@ const DO = {
   text() {
     const size = 72;
     const tall = Math.ceil(size * 1.15);
-    const under = Math.max(0, ...label.items.filter((item) => item.type === 'text' || item.type === 'picture').map((item) => shown.boxes.get(item.id).y + shown.boxes.get(item.id).h));
+    const under = Math.max(0, ...label.items.filter((item) => item.type === 'text' || item.type === 'picture').map((item) => shown.boxes.get(item.id).bounds).map((box) => box.y + box.h));
     const [width, height] = sizeOf(label);
     const fits = under && (!label.wide || under + tall <= height);
     add({ type: 'text', text: 'Text', x: width / 2, y: Math.round(fits ? under : (height - tall) / 2), size, weight: 700, align: 'center' });
@@ -707,12 +715,10 @@ const DO = {
     pick(null);
     if (browsing) library();
   },
-  /** A quarter turn clockwise, about the design's middle. */
+  /** On to the next right angle, clockwise, about the item's middle. */
   turn() {
     const item = picked();
-    const middle = [item.x + item.w / 2, item.y + item.h / 2];
-    Object.assign(item, { w: item.h, h: item.w, ratio: 1 / item.ratio, turn: (item.turn + 1) % 4 });
-    Object.assign(item, { x: Math.round(middle[0] - item.w / 2), y: Math.round(middle[1] - item.h / 2) });
+    adjust({ item, was: { ...item } }, { turn: toNextStraight(item), pin: middleOf(shown.boxes.get(item.id)) });
     fill();
     paint();
     settle();
@@ -854,20 +860,32 @@ document.addEventListener('click', ({ target }) => {
   place();
 });
 
+/** Lines a text up at the label's margin or middle; a turned one has none along it, so its lines move within its box. */
+function realign(item, align) {
+  const box = shown.boxes.get(item.id);
+  const [width] = sizeOf(label);
+  if (item.angle) [item.x, item.y] = carry([box.x + { left: 0, center: box.w / 2, right: box.w }[align], item.y], { turn: item.angle, pin: [item.x, item.y] }).map(Math.round);
+  else item.x = { left: EDGE, center: width / 2, right: width - EDGE }[align];
+}
+
 $('desk').addEventListener('input', ({ target }) => {
   if (target === $('find')) return library();
   const item = picked();
   const value = target.name === 'text' || isNaN(target.value) ? target.value : Number(target.value);
   if (!item) return resize(() => { label[target.name] = value; });
-  if (target.name === 'align') item.x = { left: EDGE, center: sizeOf(label)[0] / 2, right: sizeOf(label)[0] - EDGE }[value];
+  if (target.name === 'align') realign(item, value);
   if (target.name === 'size' || target.name === 'w') {
     paint();
-    const box = shown.boxes.get(item.id);
-    scaleItem({ item, was: { ...item }, box }, value / item[target.name], [box.x + box.w / 2, box.y + box.h / 2]);
+    adjust({ item, was: { ...item } }, { by: value / item[target.name], pin: middleOf(shown.boxes.get(item.id)) });
   } else item[target.name] = value;
   if (item.type === 'qr' && target.name === 'text') {
     const more = Math.min(smallest(value) ?? 0, ...sizeOf(label)) - item.w;
-    if (more > 0) Object.assign(item, { w: item.w + more, x: clamp(Math.round(item.x - more / 2), 0, sizeOf(label)[0] - item.w - more), y: clamp(Math.round(item.y - more / 2), 0, sizeOf(label)[1] - item.w - more) });
+    if (more > 0) {
+      adjust({ item, was: { ...item } }, { by: 1 + more / item.w, pin: middleOf(shown.boxes.get(item.id)) });
+      const { x, y, w, h } = boundsOf({ ...item, h: item.w }, item);
+      item.x += Math.round(clamp(x, 0, sizeOf(label)[0] - w) - x);
+      item.y += Math.round(clamp(y, 0, sizeOf(label)[1] - h) - y);
+    }
   }
   fill();
   paintWithRoom(item);
@@ -906,14 +924,21 @@ $('file').addEventListener('change', async () => {
 
 const touches = new Map();
 let move = null;
+/** How far the label has moved away under the fingers since the first one touched it, in dots. */
+let slipped = [0, 0];
 
+/** Where a finger lies on the label, or would if the label had not moved: the first one stays on what it touched. */
 const dotAt = (event) => {
   const box = $('label').getBoundingClientRect();
-  return [(event.clientX - box.left) / scale, (event.clientY - box.top) / scale];
+  return [(event.clientX - box.left) / scale + slipped[0], (event.clientY - box.top) / scale + slipped[1]];
 };
 
+/** A point of the label as it lies to an item when both are turned back until the item is straight. */
+const turnedBack = (point, { angle, x, y }) => (angle ? carry(point, { turn: -angle, pin: [x, y] }) : point);
+
 /** Whether a finger is on an item: inside its box widened to a fingertip. A frame is touched on its line only. */
-function touched(item, [x, y]) {
+function touched(item, point) {
+  const [x, y] = turnedBack(point, item);
   const reach = 12 / scale;
   const box = shown.boxes.get(item.id);
   const within = (by) => x >= box.x - by && x <= box.x + box.w + by && y >= box.y - by && y <= box.y + box.h + by;
@@ -930,29 +955,32 @@ function itemAt(point) {
 const lineups = (start, span, whole) => [[whole / 2 - start - span / 2, whole / 2], [EDGE - start, EDGE], [whole - EDGE - start - span, whole - EDGE]];
 
 function begin(kind, item = null, under = item) {
-  const box = { ...shown.boxes.get(item?.id) };
+  const box = shown.boxes.get(item?.id);
   const size = sizeOf(label);
+  const from = [...touches.values()];
   return {
-    kind, item, under, box, moved: false,
+    kind, item, under, box, from, moved: false,
     again: item?.id === pickedId,
     was: { ...item },
-    from: [...touches.values()],
-    align: [[box.x, box.w], [box.y, box.h]].map(([start, span], axis) => {
-      const lines = settings.snap && kind === 'drag' ? lineups(start, span, size[axis]) : [];
+    align: [['x', 'w'], ['y', 'h']].map(([start, span], axis) => {
+      const lines = settings.snap && kind === 'drag' ? lineups(box.bounds[start], box.bounds[span], size[axis]) : [];
       return { lines, ...aligner(lines.map(([shift]) => shift), HOLD / scale) };
     }),
+    ...(kind === 'pinch' && { twisted: twist(from), straight: aligner(settings.snap ? toStraight(item) : [], HOLD_TURN) }),
   };
 }
 
-/** Scales an item by a factor around a pinned point of the label, then slides it. */
-function scaleItem({ item, was, box }, by, [pinX, pinY], [slideX, slideY] = [0, 0]) {
-  if (item.type === 'frame') return;
+const middleOf = ({ bounds: { x, y, w, h } }) => [x + w / 2, y + h / 2];
+
+/** Scales and turns an item around a pinned point of the label, which goes to `to`. Returns where any point of it goes. */
+function adjust({ item, was }, { by = 1, turn = 0, pin, to }) {
   const grows = item.type === 'text' ? 'size' : 'w';
   item[grows] = clamp(Math.round(was[grows] * by), LEAST[item.type], 2400);
-  const factor = item[grows] / was[grows];
-  item.x = Math.round(pinX + (box.x - pinX) * factor + (was.x - box.x) * factor + slideX);
-  item.y = Math.round(item.type === 'line' ? was.y + slideY : pinY + (box.y - pinY) * factor + (was.y - box.y) * factor + slideY);
   if ('ratio' in item) item.h = Math.round(item.w * item.ratio);
+  setAngle(item, (was.angle ?? 0) + turn);
+  const carried = (point) => carry(point, { by: item[grows] / was[grows], turn, pin, to });
+  [item.x, item.y] = carried([was.x, was.y]).map(Math.round);
+  return carried;
 }
 
 const GESTURES = {
@@ -976,27 +1004,48 @@ const GESTURES = {
     $('level').style.top = `${caught[1] * scale}px`;
   },
   grip(gesture, [at]) {
-    const { item, box, from } = gesture;
-    const far = (point) => (item.type === 'line' ? point[0] - box.x : Math.hypot(point[0] - box.x, point[1] - box.y));
-    scaleItem(gesture, Math.max(0, far(at)) / far(from[0]), [box.x, box.y]);
+    const { item, was, box, from } = gesture;
+    const far = (point) => {
+      const [x, y] = turnedBack(point, was);
+      return item.type === 'line' ? x - box.x : Math.hypot(x - box.x, y - box.y);
+    };
+    adjust(gesture, { by: Math.max(0, far(at)) / far(from[0]), pin: carry([box.x, box.y], { turn: was.angle, pin: [was.x, was.y] }) });
   },
+  /** What lies under the two fingers stays under them. The item rests on right angles as a dragged one does on lines. */
   pinch(gesture, [a, b]) {
-    const { box, from } = gesture;
+    const { item, box, from, twisted, straight } = gesture;
+    if (item.type === 'frame') return;
     const apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-    const slide = [(a[0] + b[0] - from[0][0] - from[1][0]) / 2, (a[1] + b[1] - from[0][1] - from[1][1]) / 2];
-    scaleItem(gesture, apart(a, b) / apart(...from), [box.x + box.w / 2, box.y + box.h / 2], slide);
+    const [turn, held] = straight.move(twisted([a, b]));
+    const carried = adjust(gesture, { by: apart(a, b) / apart(...from), turn, pin: from[0], to: a });
+    $('level').hidden = held === null;
+    $('level').style.top = `${carried(middleOf(box))[1] * scale}px`;
   },
 };
 
+/** Goes on with the fingers that are down now from where they and the item are, so that nothing jumps when one comes or goes. */
+function regroup(item) {
+  paint();
+  move = Object.assign(begin(touches.size > 1 ? 'pinch' : 'drag', item), { moved: true });
+}
+
 /**
- * One finger drags, two pinch. A drag moves the picked item even where others lie over it; a tap picks the smallest
- * item under the finger, and a second tap on a text opens it for typing.
+ * One finger drags, two size and turn. A drag moves the picked item even where others lie over it; a tap picks the
+ * smallest item under the finger, and a second tap on a text opens it for typing. While a finger is on an item, the
+ * next one belongs to that item wherever on the page it lands, and does nothing else there.
  */
-$('paper').addEventListener('pointerdown', (event) => {
+document.addEventListener('pointerdown', (event) => {
+  const joins = move?.item && !touches.has(event.pointerId);
+  if (!joins && !$('paper').contains(event.target)) return;
+  if (!touches.size) slipped = [0, 0];
   touches.set(event.pointerId, dotAt(event));
   $('paper').setPointerCapture(event.pointerId);
-  if (touches.size === 2 && picked()) move = begin('pinch', picked());
-  if (touches.size !== 1) return;
+  if (touches.size > 1) {
+    event.stopPropagation();
+    const item = move.item ?? picked();
+    if (item) regroup(item);
+    return;
+  }
   const point = touches.get(event.pointerId);
   const grip = event.target === $('grip');
   const under = grip ? picked() : itemAt(point);
@@ -1005,18 +1054,23 @@ $('paper').addEventListener('pointerdown', (event) => {
   move = item ? begin(grip ? 'grip' : 'drag', item, under) : begin('miss');
   if (!item || item.id === pickedId) return;
   pick(item.id);
-  // The picked item's controls can be of another height, which moves the label under the finger: the gesture
-  // starts from where the finger lies on the label now, or the label's own move would count as the finger's.
+  // The picked item's controls can be of another height, which moves the label under the finger.
   fit();
-  touches.set(event.pointerId, dotAt(event));
-  move.from = [...touches.values()];
-});
+  const now = dotAt(event);
+  slipped = [point[0] - now[0], point[1] - now[1]];
+}, true);
+document.addEventListener('touchstart', (event) => {
+  if (event.touches.length > 1 && move?.item) event.preventDefault();
+}, { capture: true, passive: false });
+
+/** The mouse press that a browser makes out of a tap would take the focus from the text field again. */
+$('paper').addEventListener('mousedown', (event) => event.preventDefault());
 
 $('paper').addEventListener('pointermove', (event) => {
   if (!touches.has(event.pointerId) || !move) return;
   touches.set(event.pointerId, dotAt(event));
   const now = [...touches.values()];
-  if (!move.moved && move.kind !== 'pinch' && Math.hypot(now[0][0] - move.from[0][0], now[0][1] - move.from[0][1]) * scale < 6) return;
+  if (!move.moved && Math.hypot(now[0][0] - move.from[0][0], now[0][1] - move.from[0][1]) * scale < 6) return;
   move.moved = true;
   GESTURES[move.kind](move, now);
   fill();
@@ -1025,13 +1079,13 @@ $('paper').addEventListener('pointermove', (event) => {
 
 function release(event) {
   if (!touches.delete(event.pointerId) || !move) return;
+  $('down').hidden = $('level').hidden = true;
   if (touches.size) {
-    if (move.item) move = Object.assign(begin('drag', move.item), { moved: true });
+    if (move.item) regroup(move.item);
     return;
   }
   const { kind, item, under, again, moved } = move;
   move = null;
-  $('down').hidden = $('level').hidden = true;
   if (kind === 'miss') pick(null);
   else if (!moved && under !== item) pick(under.id);
   else if (!moved && again && kind === 'drag' && 'text' in item) $(`for-${item.type}`).querySelector('textarea').focus();

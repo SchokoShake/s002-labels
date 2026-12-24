@@ -22,12 +22,14 @@ export function brightness(rgba) {
 /**
  * Turns brightness into dots, 1 = black, `width` to a row. 'solid' cuts at middle grey. 'photo' hands each dot's
  * error on to the dots after it (Floyd–Steinberg), so greys become scattered dots. 'pattern' compares with a fixed
- * 8 × 8 grid (Bayer), so greys become a regular weave. `lighter`, −100 to 100, brightens or darkens first.
+ * 8 × 8 grid (Bayer), so greys become a regular weave. `lighter`, −100 to 100, brightens or darkens first. Where
+ * `inside` is given and 0 there is no picture: that stays white and takes no part.
  */
-export function toDots(gray, width, method = 'solid', lighter = 0) {
+export function toDots(gray, width, method = 'solid', lighter = 0, inside = null) {
   const dots = new Uint8Array(gray.length);
   const level = method === 'photo' ? Float32Array.from(gray) : gray;
   for (let at = 0; at < level.length; at++) {
+    if (inside && !inside[at]) continue;
     const x = at % width;
     const cut = method === 'pattern' ? (BAYER[(Math.floor(at / width) & 7) * 8 + (x & 7)] + 0.5) * 4 : 128;
     const value = level[at] + lighter * 1.28;

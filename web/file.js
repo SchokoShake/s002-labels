@@ -10,15 +10,16 @@ const place = number(-4800, 4800);
 const span = number(1, 2400);
 const thick = oneOf(3, 6, 14);
 const ratio = number(0.01, 100);
+const angle = (value) => value === undefined || number(0, 360)(value);
 
 /** What an item of each type must hold to be drawn; a file is foreign, and one bad number can hang the page. */
 const ITEMS = new Map(Object.entries({
-  text: { text: words, x: place, y: place, size: span, weight: oneOf(400, 700, 900), align: oneOf('left', 'center', 'right') },
-  picture: { picture: words, ratio, method: oneOf('photo', 'pattern', 'solid'), light: number(-100, 100), x: place, y: place, w: span, h: span },
-  design: { design: words, ratio, turn: oneOf(0, 1, 2, 3), x: place, y: place, w: span, h: span },
+  text: { text: words, x: place, y: place, size: span, weight: oneOf(400, 700, 900), align: oneOf('left', 'center', 'right'), angle },
+  picture: { picture: words, ratio, method: oneOf('photo', 'pattern', 'solid'), light: number(-100, 100), x: place, y: place, w: span, h: span, angle },
+  design: { design: words, ratio, turn: oneOf(0, 1, 2, 3), x: place, y: place, w: span, h: span, angle },
   frame: { inset: number(0, 288), thick, round: oneOf(0, 36), style: (value) => value === undefined || words(value) },
-  line: { x: place, y: place, w: span, thick },
-  qr: { text: words, x: place, y: place, w: span },
+  line: { x: place, y: place, w: span, thick, angle },
+  qr: { text: words, x: place, y: place, w: span, angle },
 }));
 /** A picture's address may only be a picture's own bytes; an SVG could hold more than that. */
 const PICTURE = /^data:image\/(jpeg|png|webp|gif);base64,[\w+/]+=*$/;
