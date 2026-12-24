@@ -1,5 +1,5 @@
 import { DROP, HEART, LEAF, ROUND, SPARK, arc, around, at, box, circle, curve, oval, place, poly, rays, round, soft, star, twin } from './art.js?v=2';
-import { DOG_CARROT, PENGUIN_INLINE_SKATES, PENGUIN_ROLLER_SKATES, SQUIRREL_ACORN, SQUIRREL_TUFTED_EARS } from './pen-drawings.js?v=2';
+import { DOG_CARROT, DOG_ROUND_TAIL, PENGUIN_INLINE_SKATES, PENGUIN_ROLLER_SKATES, SQUIRREL_ACORN, SQUIRREL_TUFTED_EARS } from './pen-drawings.js?v=3';
 
 /**
  * The library's little designs, each drawn as art.js's steps into a square of 48 (or its own `size`), from back to
@@ -178,6 +178,7 @@ add('animals', 'penguin', 'Penguin', 'animal bird ice winter cold', [
 add('animals', 'penguin-roller-skates', 'Penguin on roller skates', 'animal bird funny hand drawn pen cap skating rollerskates', PENGUIN_ROLLER_SKATES, [683, 1500]);
 add('animals', 'penguin-inline-skates', 'Penguin on inline skates', 'animal bird funny hand drawn pen skating rollerblades inliners', PENGUIN_INLINE_SKATES, [695, 1500]);
 add('animals', 'dog-carrot', 'Spotted dog with a carrot', 'animal pet puppy spots cute hand drawn pen', DOG_CARROT, [1083, 1500]);
+add('animals', 'dog-round-tail', 'Standing dog with a round tail', 'animal pet puppy side view cute hand drawn pen', DOG_ROUND_TAIL, [1912, 1500]);
 add('animals', 'squirrel-tufted-ears', 'Squirrel with tufted ears', 'animal forest tail front view funny hand drawn pen', SQUIRREL_TUFTED_EARS, [1098, 1500]);
 add('animals', 'squirrel-acorn', 'Squirrel with an acorn', 'animal forest nut tail side view autumn hand drawn pen', SQUIRREL_ACORN, [1175, 1500]);
 add('animals', 'owl', 'Owl', 'animal bird night wise forest', [

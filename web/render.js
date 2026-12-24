@@ -1,5 +1,5 @@
-import { BORDERS } from './borders.js?v=2';
-import { DESIGNS } from './designs.js?v=4';
+import { BORDERS } from './borders.js?v=3';
+import { DESIGNS } from './designs.js?v=5';
 import { brightness, toDots } from './mono.js?v=2';
 import { QUIET, fitted } from './qr.js';
 import { DOTS } from './s002.js';
@@ -139,7 +139,7 @@ const KINDS = {
       pen.roundRect(edge, edge, width - 2 * edge, height - 2 * edge, item.round);
       pen.stroke();
     }
-    return { x: item.inset, y: item.inset, w, h, hollow: border?.deep?.(item.thick) ?? item.thick };
+    return { x: item.inset, y: item.inset, w, h, hollow: border?.deep?.(item.thick, w, h) ?? item.thick };
   },
   line(item) {
     pen.fillRect(item.x, item.y, item.w, item.thick);

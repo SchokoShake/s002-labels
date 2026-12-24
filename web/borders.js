@@ -1,10 +1,11 @@
 import { DROP, HEART, LEAF, ROUND, around, box, circle, place, poly, round, soft, star } from './art.js?v=2';
+import { DAISY_FRAME } from './pen-drawings.js?v=3';
 
 /**
  * The frames' styles. `steps(W, H, t, r)` draws one into a box W by H dots from its top left corner, as art.js's
  * steps: `t` is the frame's thickness (3, 6 or 14 dots) and `r` the rounding of its corners, which only the styles
  * marked `round` follow. A style fits any box: corners keep their shape and the pieces between them are counted to
- * fit, never stretched out of shape. `deep(t)` is how far the style reaches inwards, where that is not `t`.
+ * fit, never stretched out of shape. `deep(t, W, H)` is how far the style reaches inwards, where that is not `t`.
  */
 export const BORDERS = new Map();
 const add = (id, name, words, steps, more) => BORDERS.set(id, { id, name, words, steps, ...more });
@@ -647,6 +648,41 @@ add('blossom', 'Blossom corners', 'flowers floral wedding garden spring', (W, H,
       ...blossom(...put(0.3, 0.3), 4.2 * u, w), ...blossom(...put(8.4, 0), 2.5 * u, w), ...blossom(...put(0, 8.4), 2.5 * u, w)];
   })];
 }, { deep: (t) => 7 * grain(t) });
+/** How many dots one of the drawn frame's is: its flowers grow with the thickness and, more slowly, with the label. */
+const daisySize = (t, W, H) => 0.00153 * (grain(t) + 1) * Math.sqrt(Math.max(60, Math.min(W, H)));
+/**
+ * The owner's frame around any box. Corners, flowers and leaves keep their shape; the line between them follows the
+ * drawn one, there and back again on a long side. It lies as far inside the box as the petals reach out. A low box
+ * has no leaves on its inside, where they would take the room for the text.
+ */
+add('daisy-corners', 'Daisies and leaves', 'flowers leaf frame garden spring portrait cute hand drawn pen', (W, H, t) => {
+  const s = daisySize(t, W, H);
+  const d = 178 * s + 0.5;
+  const low = Math.min(W, H) - 2 * d < 560 * s;
+  const lay = ([ink, white], [x, y], scale = s, turn = 0) => {
+    const path = place(ink, x, y, scale, turn);
+    return [['f', path], ...(s < 0.16 ? [['s', path, 1]] : []), ...(white ? [['w', place(white, x, y, scale, turn)]] : [])];
+  };
+  return [
+    ...sides(W, H, d).flatMap(([length, point], side) => {
+      const [long, line, first] = DAISY_FRAME.sides[side];
+      const way = side % 2 ? -1 : 1;
+      const at = (along) => point(way > 0 ? along : length - along);
+      const [starts, step] = pieces(length, long * s);
+      return [
+        ...starts.flatMap((from, i) => lay([line], at(i % 2 ? from + step : from), [((i % 2 ? -way : way) * step) / long, s], side * 90)),
+        ...pieces(length / s, 215, 150)[0].flatMap((from, i) => {
+          const inside = (first + i) % 2;
+          const [off, far, ...leaf] = DAISY_FRAME.leaves[inside].at(((first + i) >> 1) % DAISY_FRAME.leaves[inside].length);
+          const root = Math.min(from + off, length / s - 160 - far);
+          return root < 40 || (inside && low) ? [] : lay(leaf, at(root * s), [way * s, s], side * 90);
+        }),
+      ];
+    }),
+    ...[[d, d], [W - d, H - d]].flatMap((corner, i) => lay([DAISY_FRAME.bare[i]], corner)),
+    ...[[W - d, d], [d, H - d]].flatMap((corner, i) => lay(DAISY_FRAME.daisies[i], corner)),
+  ];
+}, { deep: (t, W, H) => 317 * daisySize(t, W, H) });
 add('holly', 'Holly', 'christmas berries leaves xmas winter', (W, H, t) => {
   const [w, u] = [fine(t), grain(t)];
   const d = 3.4 * u;
