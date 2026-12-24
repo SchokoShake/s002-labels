@@ -1,5 +1,5 @@
 import { BORDERS } from './borders.js?v=2';
-import { DESIGNS } from './designs.js?v=3';
+import { DESIGNS } from './designs.js?v=4';
 import { brightness, toDots } from './mono.js?v=2';
 import { QUIET, fitted } from './qr.js';
 import { DOTS } from './s002.js';
