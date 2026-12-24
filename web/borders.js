@@ -1,5 +1,5 @@
 import { DROP, HEART, LEAF, ROUND, around, box, circle, place, poly, round, soft, star } from './art.js?v=2';
-import { DAISY_FRAME } from './pen-drawings.js?v=3';
+import { DAISY_FRAME } from './pen-drawings.js?v=4';
 
 /**
  * The frames' styles. `steps(W, H, t, r)` draws one into a box W by H dots from its top left corner, as art.js's
