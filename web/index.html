@@ -392,7 +392,7 @@ import { BORDERS } from './borders.js?v=2';
 import { DESIGNS, GROUPS } from './designs.js?v=2';
 import { FILE_ENDING, pack, unpack } from './file.js?v=3';
 import { turned } from './mono.js?v=2';
-import { printerLink } from './printer.js';
+import { printerLink } from './printer.js?v=2';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
 import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=4';
 import { DOTS, packRows } from './s002.js';
@@ -1114,16 +1114,14 @@ const printer = printerLink(tellPrinter);
 let job = null;
 
 async function ready() {
-  if (!navigator.bluetooth) throw new Error('This browser cannot use Bluetooth. Open the page in Chrome on Android or on a computer.');
+  if (!navigator.bluetooth) throw new Error('This browser cannot use Bluetooth. Open the page in Chrome on Android or on a computer, or in the free Bluefy browser on an iPhone.');
   if (printer.state !== 'ready') await printer.connect();
   if (printer.state !== 'ready') throw new Error('The printer is connected but sends nothing. Switch it off and on again, then print once more.');
 }
 
-/** Says what went wrong, unless the user only closed the browser's list of printers. */
 function failed(error) {
-  if (error.name === 'NotFoundError') return;
-  printer.note(`=> ${error.name}: ${error.message}`);
-  toast(error.name === 'NetworkError' ? 'The connection to the printer broke off. If the printer switched itself off, switch it on and print again.' : error.message);
+  const words = printer.explain(error);
+  if (words) toast(words);
 }
 
 function running(words, share) {

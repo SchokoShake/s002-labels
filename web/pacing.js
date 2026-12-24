@@ -42,7 +42,8 @@ export function pacedSender({ write, pause, held = () => null }) {
             counts.waited += STEP;
           }
           if (allowance) allowance--;
-          const piece = message.subarray(at, at + PIECE);
+          // A copy, not a view: Bluefy sends the whole buffer behind a view.
+          const piece = message.slice(at, at + PIECE);
           await write(piece);
           counts.pieces++;
           written += piece.length;

@@ -1,8 +1,10 @@
-import { pacedSender } from './pacing.js';
+import { answerOf, fullId } from './bluetooth.js';
+import { pacedSender } from './pacing.js?v=2';
 import { describe, describeFlowControl, hex, isHeartbeat, labelBytes, messagesForConnection, splitMessages, statusOf } from './s002.js';
 
 const LOG_LINES = 4000;
 const PATIENCE = 10000;
+const CHOOSING = 'Choosing the printer';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -20,6 +22,7 @@ export function printerLink(changed) {
   let unfinished = new Uint8Array(0);
   let heard = 0;
   let busy = false;
+  let step = 'Starting';
 
   function note(line) {
     const now = new Date();
@@ -27,9 +30,25 @@ export function printerLink(changed) {
     if (log.length > LOG_LINES) log.splice(0, log.length - LOG_LINES);
   }
 
+  function begin(next) {
+    step = next;
+    note(step);
+  }
+
   function set(state) {
     printer.state = state;
     changed();
+  }
+
+  function forget() {
+    link = null;
+    printer.status = null;
+    if (printer.state !== 'off') set('off');
+  }
+
+  function closed() {
+    note('Bluetooth connection closed');
+    forget();
   }
 
   function received(from, bytes) {
@@ -49,7 +68,13 @@ export function printerLink(changed) {
     }
   }
 
+  /** Added as listeners, because Bluefy has no `on…` properties. Kept, because adding the same one again after a new connection changes nothing. */
+  const listeners = Object.fromEntries(['FF01', 'FF03'].map((name) => [name, ({ target: { value } }) => {
+    received(name, new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
+  }]));
+
   function* named(parts) {
+    step = 'Sending to the printer';
     for (const [name, bytes] of parts) {
       if (bytes.length < 64) note(`TX ${name}: ${hex(bytes)}`);
       yield bytes;
@@ -60,7 +85,6 @@ export function printerLink(changed) {
     state: 'off',
     status: null,
     log,
-    note,
 
     /**
      * Lets the user choose the printer, then asks the vendor app's connect questions; any message back makes it
@@ -68,25 +92,27 @@ export function printerLink(changed) {
      */
     async connect() {
       printer.disconnect();
-      const device = chosen ?? await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'S002' }], optionalServices: [0xff00] });
+      if (!chosen) begin(CHOOSING);
+      const device = chosen ?? await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'S002' }], optionalServices: [fullId(0xff00)] });
       note(`${chosen ? 'Connecting again to' : 'Chosen:'} "${device.name}"`);
       chosen = device;
       set('connecting');
-      device.ongattserverdisconnected = () => {
-        note('Bluetooth connection closed');
-        printer.disconnect();
-      };
-      let late = false;
-      const patience = setTimeout(() => {
-        late = true;
-        device.gatt.disconnect();
-      }, PATIENCE);
+      device.addEventListener('gattserverdisconnected', closed);
+      let patience;
+      const tooLate = new Promise((_, reject) => {
+        patience = setTimeout(() => reject(new Error(`${step} took too long. Switch the printer on and print again.`)), PATIENCE);
+      });
+      const soon = (answer) => Promise.race([answer, tooLate]);
       try {
-        const service = await (await device.gatt.connect()).getPrimaryService(0xff00);
-        clearTimeout(patience);
-        const held = {};
-        for (const characteristic of await service.getCharacteristics()) held[characteristic.uuid.slice(4, 8).toUpperCase()] = characteristic;
-        if (!held.FF01 || !held.FF02) throw new Error('This device does not offer FF01 and FF02.');
+        begin('Connecting to the printer');
+        const server = await soon(device.gatt.connect());
+        begin('Looking for the print service');
+        const service = await soon(server.getPrimaryService(fullId(0xff00)));
+        const held = {
+          FF01: await soon(service.getCharacteristic(fullId(0xff01))),
+          FF02: await soon(service.getCharacteristic(fullId(0xff02))),
+          FF03: await soon(service.getCharacteristic(fullId(0xff03))).catch(() => null),
+        };
         const sender = pacedSender({
           write: (piece) => held.FF02.writeValueWithoutResponse(piece),
           pause,
@@ -95,11 +121,13 @@ export function printerLink(changed) {
         link = { sender, messages: messagesForConnection() };
         unfinished = new Uint8Array(0);
         heard = 0;
+        begin('Listening to the printer');
         for (const name of ['FF01', 'FF03']) {
           if (!held[name]) continue;
-          held[name].oncharacteristicvaluechanged = ({ target: { value } }) => received(name, new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
-          await held[name].startNotifications();
+          held[name].addEventListener('characteristicvaluechanged', listeners[name]);
+          await soon(held[name].startNotifications());
         }
+        clearTimeout(patience);
         note(`Connected, listening on FF01${held.FF03 ? ' and FF03' : '; the printer offers no FF03'}`);
         for (const question of link.messages.connectQuestions(true)) {
           await sender.send(named([question]));
@@ -113,15 +141,28 @@ export function printerLink(changed) {
         clearTimeout(patience);
         printer.disconnect();
         chosen = null;
-        throw late ? new Error('The printer does not answer. Switch it on and print again.') : error;
+        throw error;
       }
     },
 
     disconnect() {
-      link = null;
-      printer.status = null;
+      forget();
       chosen?.gatt.disconnect();
-      if (printer.state !== 'off') set('off');
+    },
+
+    /**
+     * What to tell the user about a failure: its step and the browser's answer, or nothing when they only closed the
+     * list of printers. Bluefy answers a closed list and a request it refuses with the same 2, so there the words fit both.
+     */
+    explain(error) {
+      const answer = answerOf(error);
+      note(`=> ${step}: ${answer}`);
+      if (step === CHOOSING) {
+        return error?.name === 'NotFoundError' ? '' : `No printer was chosen (the browser answered: ${answer}). If no list opened, copy the log under Printer.`;
+      }
+      if (error?.name === 'Error') return error.message;
+      if (error?.name === 'NetworkError') return 'The connection to the printer broke off. If the printer switched itself off, switch it on and print again.';
+      return `${step} failed (the browser answered: ${answer}). Try again, or copy the log under Printer.`;
     },
 
     /**
