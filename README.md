@@ -8,7 +8,7 @@ Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers serv
 
 ## The label designer
 
-Open **https://pop-os.tail55a2be.ts.net:5002/** inside the tailnet, in Chrome on an Android phone or a laptop. On an iPhone use the free Bluefy browser; Safari cannot use Bluetooth from a web page.
+Open **https://<this-machine>.<your-tailnet>.ts.net:5002/** inside the tailnet, in Chrome on an Android phone or a laptop. On an iPhone use the free Bluefy browser; Safari cannot use Bluetooth from a web page.
 
 The label on the green mat is the print itself, dot for dot: 576 dots across the 48 mm the print head covers, 12 to the millimetre. Text, pictures, designs and frames come from the buttons at the bottom and are laid out on the label: drag to move, pinch or pull the round grip to resize, tap a picked text again to type. A picture becomes black and white in one of three ways: photo, pattern or solid. A label runs across the roll or along it and is 10 to 200 mm long.
 
@@ -24,7 +24,7 @@ A dragged item lines up with the label's middle and its margins. It is never pul
 
 ## The printer test
 
-Open **https://pop-os.tail55a2be.ts.net:5002/test/**, or follow the link in the designer's printer settings.
+Open **https://<this-machine>.<your-tailnet>.ts.net:5002/test/**, or follow the link in the designer's printer settings.
 
 The page walks through four steps and says for each what a good result looks like and what to try if it fails:
 
@@ -52,7 +52,7 @@ A systemd user service, `s002-labels`, serves `web/` on `127.0.0.1:5002`. Tailsc
 | Start | `systemctl --user start s002-labels` |
 | Stop | `systemctl --user stop s002-labels` |
 | Check the service | `systemctl --user status s002-labels` and `curl -sI http://127.0.0.1:5002/` |
-| Check the address | `tailscale serve status` and `curl -sI https://pop-os.tail55a2be.ts.net:5002/` |
+| Check the address | `tailscale serve status` and `curl -sI https://<this-machine>.<your-tailnet>.ts.net:5002/` |
 
 The service starts with the login session. To set everything up again, run this in the checkout that should be served:
 
