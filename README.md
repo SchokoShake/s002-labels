@@ -2,13 +2,15 @@
 
 An own label app for the ORGSTA S002 mini sticker printer, to replace the vendor's "Snap & Tag" app.
 
+It is online at **https://schokoshake.github.io/s002-labels/** and needs a browser that can use Bluetooth from a web page: Chrome on an Android phone or a computer, or the free Bluefy browser on an iPhone, where Safari cannot. Labels, their pictures and the settings are kept in that browser on that device only: the pages are plain files, and what they send goes to the printer and nowhere else.
+
 It holds two pages: the **label designer** at the main address and the **printer test** under `/test/`. The message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
 
 Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, sends its status every five seconds in the known format, and in the third test printed the test bar and fed paper. That job was four rows long; a whole label from the designer has not been printed on the printer yet. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the pages have Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, what each test showed, and how the designer sends a label.
 
 ## The label designer
 
-Open **https://<this-machine>.<your-tailnet>.ts.net:5002/** inside the tailnet, in Chrome on an Android phone or a laptop. On an iPhone use the free Bluefy browser; Safari cannot use Bluetooth from a web page.
+Open **https://schokoshake.github.io/s002-labels/**.
 
 The label on the green mat is the print itself, dot for dot: 576 dots across the 48 mm the print head covers, 12 to the millimetre. Text, pictures, designs and frames come from the buttons at the bottom and are laid out on the label: drag to move, pinch or pull the round grip to resize, tap a picked text again to type. A picture becomes black and white in one of three ways: photo, pattern or solid. A label runs across the roll or along it and is 10 to 200 mm long.
 
@@ -24,7 +26,7 @@ A dragged item lines up with the label's middle and its margins. It is never pul
 
 ## The printer test
 
-Open **https://<this-machine>.<your-tailnet>.ts.net:5002/test/**, or follow the link in the designer's printer settings.
+Open **https://schokoshake.github.io/s002-labels/test/**, or follow the link in the designer's printer settings.
 
 The page walks through four steps and says for each what a good result looks like and what to try if it fails:
 
@@ -35,7 +37,7 @@ The page walks through four steps and says for each what a good result looks lik
 
 The log at the bottom records every byte sent and received, with its meaning in words, and can be copied. Plan B on the same page does steps 2 to 4 over Bluetooth serial, for a computer whose Bluetooth settings pair the S002.
 
-If nothing prints, the page asks for two recordings and gives the steps: screenshots from the nRF Connect app, which lists every service of the printer, and Android's Bluetooth log of the vendor app printing one label. The log arrives as a bug-report zip. Sent with the Tailscale app to this machine, it is fetched with `sudo tailscale file get ~/Downloads`. Inside the zip the recording is `FS/data/misc/bluetooth/logs/btsnoop_hci.log` on most phones; `btmon -r btsnoop_hci.log` reads it.
+If nothing prints, the page asks for two recordings and gives the steps: screenshots from the nRF Connect app, which lists every service of the printer, and Android's Bluetooth log of the vendor app printing one label. The log arrives as a bug-report zip. Sent with the Tailscale app to a computer, it is fetched there with `sudo tailscale file get ~/Downloads`. Inside the zip the recording is `FS/data/misc/bluetooth/logs/btsnoop_hci.log` on most phones; `btmon -r btsnoop_hci.log` reads it.
 
 The Bluetooth connection is made by the browser on the device that opens the page, not by the machine that serves it.
 
@@ -45,7 +47,9 @@ Only what the vendor app sends around a print job, built in `web/s002.js`: its t
 
 ## Serving
 
-A systemd user service, `s002-labels`, serves `web/` on `127.0.0.1:5002`. Tailscale publishes that port over https inside the tailnet only; browsers allow Bluetooth from a web page only on https.
+Every push to `main` runs the tests and, when they pass, publishes `web/` to the public address with GitHub Pages (`.github/workflows/pages.yml`).
+
+To serve the pages from an own machine instead, a systemd user service, `s002-labels`, serves `web/` on `127.0.0.1:5002`. Tailscale publishes that port over https inside the tailnet only; browsers allow Bluetooth from a web page only on https.
 
 | | |
 |---|---|
@@ -64,7 +68,7 @@ systemctl --user enable --now s002-labels
 sudo tailscale serve --bg --https=5002 http://127.0.0.1:5002
 ```
 
-`sudo tailscale serve --https=5002 off` takes the page off the tailnet again. The machine has other Tailscale entries: never run `tailscale serve reset`, and never use `tailscale funnel` for this page.
+`sudo tailscale serve --https=5002 off` takes the page off the tailnet again. On a machine with other Tailscale entries, never run `tailscale serve reset`: it takes them all off.
 
 ## Tests
 
