@@ -1,3 +1,5 @@
+import { say } from './say.js';
+
 /**
  * Labels as a file that leaves the device and comes back:
  * `{ "s002-labels": 1, labels: [{ name, label: { length, wide, items }, pictures }] }`, where `pictures` holds the
@@ -43,7 +45,7 @@ export function unpack(text) {
   } catch {
     // Falls through to the same words as a file of another kind.
   }
-  if (file?.['s002-labels'] !== 1 || !Array.isArray(file.labels)) throw new Error('This does not hold a label from this page.');
+  if (file?.['s002-labels'] !== 1 || !Array.isArray(file.labels)) throw new Error(say('This does not hold a label from this page.'));
   const labels = file.labels.slice(0, MOST_LABELS).filter((one) => Array.isArray(one?.label?.items) && number(10, 200)(one.label.length)).map(({ name, label, pictures }) => {
     const sent = new Map(Object.entries(pictures ?? {}).filter(([, address]) => typeof address === 'string' && PICTURE.test(address)));
     const items = label.items.slice(0, MOST_ITEMS)
@@ -51,8 +53,8 @@ export function unpack(text) {
       .filter((item) => item.type !== 'picture' || sent.has(item.picture))
       .map((item) => Object.fromEntries(['type', ...Object.keys(ITEMS.get(item.type))].filter((field) => item[field] !== undefined).map((field) => [field, item[field]])));
     const shown = [...sent].filter(([key]) => items.some((item) => item.picture === key));
-    return { name: (typeof name === 'string' && name.trim().slice(0, 40)) || 'Label', label: { length: Math.round(label.length), wide: label.wide ? 1 : 0, items }, pictures: Object.fromEntries(shown) };
+    return { name: (typeof name === 'string' && name.trim().slice(0, 40)) || say('Label'), label: { length: Math.round(label.length), wide: label.wide ? 1 : 0, items }, pictures: Object.fromEntries(shown) };
   });
-  if (!labels.length) throw new Error('This holds no label that this page can read.');
+  if (!labels.length) throw new Error(say('This holds no label that this page can read.'));
   return labels;
 }

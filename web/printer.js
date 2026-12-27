@@ -1,10 +1,11 @@
 import { answerOf, fullId } from './bluetooth.js';
 import { pacedSender } from './pacing.js?v=2';
+import { later, say } from './say.js';
 import { describe, describeFlowControl, hex, isHeartbeat, labelBytes, messagesForConnection, splitMessages, statusOf } from './s002.js';
 
 const LOG_LINES = 4000;
 const PATIENCE = 10000;
-const CHOOSING = 'Choosing the printer';
+const CHOOSING = later('Choosing the printer');
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -22,7 +23,8 @@ export function printerLink(changed) {
   let unfinished = new Uint8Array(0);
   let heard = 0;
   let busy = false;
-  let step = 'Starting';
+  /** In English, as the whole log is, which is read by whoever looks into a failure. */
+  let step = later('Starting');
 
   function note(line) {
     const now = new Date();
@@ -74,7 +76,7 @@ export function printerLink(changed) {
   }]));
 
   function* named(parts) {
-    step = 'Sending to the printer';
+    step = later('Sending to the printer');
     for (const [name, bytes] of parts) {
       if (bytes.length < 64) note(`TX ${name}: ${hex(bytes)}`);
       yield bytes;
@@ -100,13 +102,13 @@ export function printerLink(changed) {
       device.addEventListener('gattserverdisconnected', closed);
       let patience;
       const tooLate = new Promise((_, reject) => {
-        patience = setTimeout(() => reject(new Error(`${step} took too long. Switch the printer on and print again.`)), PATIENCE);
+        patience = setTimeout(() => reject(new Error(say('{step} took too long. Switch the printer on and print again.', { step: say(step) }))), PATIENCE);
       });
       const soon = (answer) => Promise.race([answer, tooLate]);
       try {
-        begin('Connecting to the printer');
+        begin(later('Connecting to the printer'));
         const server = await soon(device.gatt.connect());
-        begin('Looking for the print service');
+        begin(later('Looking for the print service'));
         const service = await soon(server.getPrimaryService(fullId(0xff00)));
         const held = {
           FF01: await soon(service.getCharacteristic(fullId(0xff01))),
@@ -116,12 +118,12 @@ export function printerLink(changed) {
         const sender = pacedSender({
           write: (piece) => held.FF02.writeValueWithoutResponse(piece),
           pause,
-          held: () => printer.status?.stops.join(', ') || null,
+          held: () => printer.status?.stops.map((stop) => say(stop)).join(', ') || null,
         });
         link = { sender, messages: messagesForConnection() };
         unfinished = new Uint8Array(0);
         heard = 0;
-        begin('Listening to the printer');
+        begin(later('Listening to the printer'));
         for (const name of ['FF01', 'FF03']) {
           if (!held[name]) continue;
           held[name].addEventListener('characteristicvaluechanged', listeners[name]);
@@ -134,7 +136,7 @@ export function printerLink(changed) {
           await pause(100);
         }
         for (let waited = 0; link && !heard && waited < 3000; waited += 100) await pause(100);
-        if (!link) throw new Error('The connection closed again at once.');
+        if (!link) throw new Error(say('The connection closed again at once.'));
         if (!heard) note('=> The printer sent nothing within 3 seconds');
         set(heard ? 'ready' : 'silent');
       } catch (error) {
@@ -158,11 +160,11 @@ export function printerLink(changed) {
       const answer = answerOf(error);
       note(`=> ${step}: ${answer}`);
       if (step === CHOOSING) {
-        return error?.name === 'NotFoundError' ? '' : `No printer was chosen (the browser answered: ${answer}). If no list opened, copy the log under Printer.`;
+        return error?.name === 'NotFoundError' ? '' : say('No printer was chosen (the browser answered: {answer}). If no list opened, copy the log under Printer.', { answer });
       }
       if (error?.name === 'Error') return error.message;
-      if (error?.name === 'NetworkError') return 'The connection to the printer broke off. If the printer switched itself off, switch it on and print again.';
-      return `${step} failed (the browser answered: ${answer}). Try again, or copy the log under Printer.`;
+      if (error?.name === 'NetworkError') return say('The connection to the printer broke off. If the printer switched itself off, switch it on and print again.');
+      return say('{step} failed (the browser answered: {answer}). Try again, or copy the log under Printer.', { step: say(step), answer });
     },
 
     /**

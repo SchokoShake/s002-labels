@@ -1,3 +1,5 @@
+import { later, say } from './say.js';
+
 const PICTURE = 's002.picture.';
 const HISTORY = 's002.history.';
 const MOST = 61;
@@ -110,22 +112,25 @@ export function historyIn(storage, inHand) {
   };
 }
 
-const NAMES = { text: 'Text', picture: 'Picture', design: 'Design', frame: 'Frame', line: 'Line', qr: 'QR' };
+const NAMES = { text: later('Text'), picture: later('Picture'), design: later('Design'), frame: later('Frame'), line: later('Line'), qr: later('QR') };
 /** What a change did, by the fields that differ. One change can touch several, so the first that fits says it. */
-const TYPED = [['edited', 'text'], ['resized', 'size']];
-const DONE = [['turned', 'angle'], ['resized', 'w', 'inset'], ['aligned', 'align'], ['moved', 'x', 'y'], ['changed', 'weight', 'method', 'light', 'thick', 'round', 'style']];
+const TYPED = [[later('{item} edited'), 'text'], [later('{item} resized'), 'size']];
+const DONE = [
+  [later('{item} turned'), 'angle'], [later('{item} resized'), 'w', 'inset'], [later('{item} aligned'), 'align'], [later('{item} moved'), 'x', 'y'],
+  [later('{item} changed'), 'weight', 'method', 'light', 'thick', 'round', 'style'],
+];
 
 /** Says in a few words what makes a state differ from the one before it. */
 export function changeOf(before, after) {
   const [was, now] = [JSON.parse(before), JSON.parse(after)];
   const missing = (some, others) => some.find(({ id }) => !others.some((other) => other.id === id));
   const added = missing(now.items, was.items);
-  if (added) return `${NAMES[added.type]} added`;
+  if (added) return say('{item} added', { item: say(NAMES[added.type]) });
   const deleted = missing(was.items, now.items);
-  if (deleted) return `${NAMES[deleted.type]} deleted`;
+  if (deleted) return say('{item} deleted', { item: say(NAMES[deleted.type]) });
   const said = (changes) => changes.flatMap(([did, ...fields]) => now.items
-    .filter((item, at) => fields.some((field) => item[field] !== was.items[at][field])).map(({ type }) => `${NAMES[type]} ${did}`))[0];
+    .filter((item, at) => fields.some((field) => item[field] !== was.items[at][field])).map(({ type }) => say(did, { item: say(NAMES[type]) })))[0];
   // A longer text can lengthen the label, and a new length moves the items.
   return said(TYPED)
-    ?? (was.wide !== now.wide ? (now.wide ? 'Along' : 'Across') : was.length !== now.length ? `${now.length} mm long` : said(DONE) ?? 'Changed');
+    ?? (was.wide !== now.wide ? (now.wide ? say('Along') : say('Across')) : was.length !== now.length ? say('{length} mm long', { length: now.length }) : said(DONE) ?? say('Changed'));
 }

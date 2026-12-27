@@ -3,6 +3,7 @@ import { DESIGNS } from './designs.js?v=6';
 import { brightness, toDots } from './mono.js?v=2';
 import { QUIET, fitted } from './qr.js';
 import { DOTS } from './s002.js';
+import { say } from './say.js';
 import { boundsOf, directionOf } from './turn.js';
 
 export const MM = 12;
@@ -232,7 +233,7 @@ export function calibrationStrip(feed) {
     if (mm % 5 === 0) pen.fillText(mm, 166, y);
   }
   pen.font = `24px ${FONT}`;
-  ['Sideways: fold the strip', 'in half lengthwise, read', 'the scale at the fold.', '', 'Feed: read the line at', 'the tear-off edge.']
+  say('Sideways: fold the strip\nin half lengthwise, read\nthe scale at the fold.\n\nFeed: read the line at\nthe tear-off edge.').split('\n')
     .forEach((words, at) => pen.fillText(words, 270, 200 + at * 32));
   return dotsOf(DOTS, height);
 }
