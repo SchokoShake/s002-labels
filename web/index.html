@@ -28,13 +28,21 @@ svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-wi
 .app { height: 100dvh; display: grid; grid-template: auto minmax(8rem, 1fr) auto auto / minmax(0, 1fr); }
 
 header { display: flex; justify-content: space-between; gap: .5rem; padding: max(.5rem, env(safe-area-inset-top)) .75rem .5rem; }
-header button {
+header button, #language {
   display: inline-flex; align-items: center; gap: .45rem; min-height: var(--tap); padding: 0 .9rem;
   border: 1px solid var(--mat-rule); border-radius: 99px; background: var(--mat-deep); color: var(--mat-ink); font-weight: 600;
 }
 header button:disabled { opacity: .35; }
-#back { display: flex; }
+#back { display: flex; margin-right: auto; }
+#language { position: relative; }
+#language select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
+#language option { background: var(--field); color: var(--ink); }
+#language:has(:focus-visible) { outline: 2px solid var(--guide); outline-offset: 2px; }
 #undo { border-radius: 99px 0 0 99px; }
+@media (max-width: 32rem) {
+  #undo span { display: none; }
+  #language, #printer { gap: .3rem; padding: 0 .7rem; }
+}
 #history { padding: 0 .85rem 0 .75rem; border-left: 0; border-radius: 0 99px 99px 0; }
 #printer::before { content: ""; flex: none; width: .6rem; height: .6rem; border: 2px solid; border-radius: 50%; }
 #printer[data-state=ready]::before { background: #7dffb0; border-color: #7dffb0; }
@@ -113,7 +121,8 @@ textarea, input[type=text], input[type=search] {
 #qr-words { min-height: 3lh; margin: 0; color: var(--soft); font-size: .92rem; }
 #qr-words.trouble { color: #a11a1a; font-weight: 600; }
 #for-item { position: sticky; bottom: -.2rem; padding: .55rem 0 .4rem; background: var(--desk); }
-#for-item .btn { padding: 0 clamp(.45rem, 12.5vw - 2.05rem, 1rem); }
+/* On a phone these share the row, so that they stay in one in every language. */
+@media (max-width: 32rem) { #for-label .btn, #for-item .btn { flex: auto; padding: 0; } }
 
 #desk.browsing { display: grid; grid-template-rows: minmax(0, 1fr); height: 46dvh; overflow: hidden; }
 #for-library { grid-template-rows: auto auto minmax(0, 1fr); width: 100%; }
@@ -150,9 +159,9 @@ textarea, input[type=text], input[type=search] {
 #steps [aria-current=true] ~ button { opacity: .5; }
 
 #tools, #run { display: flex; align-items: stretch; gap: .15rem; padding: .45rem max(.5rem, 50% - 20rem) calc(.6rem + env(safe-area-inset-bottom)); background: var(--desk); }
-#tools .add { flex: 1 1 0; padding: 0; display: grid; justify-items: center; align-content: center; gap: .1rem; min-width: 0; min-height: 3.4rem; border: 0; border-radius: .6rem; background: none; font-size: clamp(.58rem, 3.05vw, .75rem); font-weight: 600; }
+#tools .add { flex: auto; padding: 0; display: grid; justify-items: center; align-content: center; gap: .1rem; min-width: 0; min-height: 3.4rem; border: 0; border-radius: .6rem; background: none; font-size: clamp(.58rem, 3.05vw, .75rem); font-weight: 600; }
 #times { min-width: var(--tap); border: 1px solid var(--rule); border-radius: .8rem; background: var(--field); font-weight: 700; font-variant-numeric: tabular-nums; }
-#print { flex: 1.3 1 0; margin-left: .2rem; min-height: 3.4rem; border: 0; border-radius: .8rem; background: var(--go); color: var(--go-ink); font-size: 1.15rem; font-weight: 800; }
+#print { flex: 1.3 1 0; margin-left: .2rem; min-height: 3.4rem; border: 0; border-radius: .8rem; background: var(--go); color: var(--go-ink); font-size: clamp(.85rem, 4.6vw, 1.15rem); font-weight: 800; }
 #run { align-items: center; gap: .75rem; min-height: 4.35rem; }
 #run div { flex: 1; display: grid; gap: .3rem; font-weight: 600; }
 #run progress { width: 100%; height: .6rem; accent-color: var(--ink); }
@@ -184,12 +193,13 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" hidden>
   <header>
     <div id="back">
-      <button id="undo" disabled><svg viewBox="0 0 24 24"><path d="M8 7 4 11l4 4M4 11h10a5 5 0 0 1 0 10h-2"/></svg>Undo</button>
+      <button id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M8 7 4 11l4 4M4 11h10a5 5 0 0 1 0 10h-2"/></svg><span>Undo</span></button>
       <button id="history" data-do="history" aria-label="Recent changes" disabled><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.6 10a8 8 0 1 1-.4 4M12 8v4.5l3 1.8"/></svg></button>
     </div>
+    <label id="language"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg><span></span><select aria-label="Language"></select></label>
     <button id="printer" data-state="off"><span>Printer</span></button>
   </header>
 
@@ -411,14 +421,16 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 <script type="module">
 import { BORDERS } from './borders.js?v=4';
 import { DESIGNS, GROUPS } from './designs.js?v=6';
-import { FILE_ENDING, pack, unpack } from './file.js?v=3';
-import { changeOf, historyIn } from './history.js';
+import { FILE_ENDING, pack, unpack } from './file.js?v=4';
+import { changeOf, historyIn } from './history.js?v=2';
+import GERMAN from './languages/de.js';
 import { turned } from './mono.js?v=2';
-import { printerLink } from './printer.js?v=2';
+import { printerLink } from './printer.js?v=3';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
-import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=8';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=9';
 import { DOTS, packRows } from './s002.js';
-import { PAGE_ENDING, fitsLink, fromLink, toLink, toPage } from './share.js';
+import { language, later, named, say, speak } from './say.js';
+import { PAGE_ENDING, fitsLink, fromLink, toLink, toPage } from './share.js?v=2';
 import { aligner } from './snap.js';
 import { boundsOf, carry, setAngle, toNextStraight, toStraight, twist } from './turn.js';
 
@@ -434,7 +446,7 @@ const HOLD_TURN = 6;
 const $ = (id) => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (value, least, most) => Math.min(most, Math.max(least, value));
-const mm = (dots) => `${Math.round((dots / MM) * 10) / 10} mm`;
+const mm = (dots) => `${(Math.round((dots / MM) * 10) / 10).toLocaleString(language())} mm`;
 const sourceOf = (key) => localStorage.getItem(`s002.picture.${key}`);
 
 function saved(key, fallback) {
@@ -453,7 +465,7 @@ function keep(key, value) {
     if (key in mine) mine[key] = value;
     return true;
   }
-  toast('This device has no room left for the page. Delete a label that holds a picture.');
+  toast(say('This device has no room left for the page. Delete a label that holds a picture.'));
   return false;
 }
 
@@ -481,13 +493,18 @@ function toast(words, undo, gone) {
 }
 
 const settings = { darkness: 12, shift: 0, feed: 200, gap: 10, snap: true, ...saved('s002.settings', {}) };
+/** The languages of the page; English is the one its texts are written in, see say.js. */
+const LANGUAGES = { en: { name: 'English' }, de: GERMAN };
+const first = [settings.language, navigator.language.split('-')[0], 'en'].find((code) => Object.hasOwn(LANGUAGES, code));
+speak(first, LANGUAGES[first]);
+
 const labels = saved('s002.labels', []);
 /** The labels saved under a name, newest first, as `{ name, label }`; see plain() for what is kept of a label. */
 const saves = saved('s002.saved', []);
 if (!labels.length) {
   labels.push({ id: uid(), length: 20, wide: 0, items: [
     { id: uid(), type: 'frame', inset: 12, thick: 6, round: 36 },
-    { id: uid(), type: 'text', text: 'Hello', x: DOTS / 2, y: 58, size: 108, weight: 700, align: 'center' },
+    { id: uid(), type: 'text', text: say('Hello'), x: DOTS / 2, y: 58, size: 108, weight: 700, align: 'center' },
   ] });
 }
 let label = labels.find((one) => one.id === localStorage.getItem('s002.open')) ?? labels[0];
@@ -600,10 +617,10 @@ function tellQr(item) {
   const trouble = Boolean(text) && !(box.dots >= LEAST_DOTS);
   $('qr-size').textContent = mm(box.w);
   $('qr-words').classList.toggle('trouble', trouble);
-  $('qr-words').textContent = !text ? 'A phone that scans the code gets what you type here.'
-    : !least ? 'This is too much for a code on a label. Shorten it.'
-      : trouble ? `Too small for a phone to read. This text needs ${mm(least)}: make the code larger or the text shorter.`
-        : `Large enough to scan. The smallest for this text is ${mm(least)}.${/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text) ? ' For a link that opens by itself, put https:// in front.' : ''}`;
+  $('qr-words').textContent = !text ? say('A phone that scans the code gets what you type here.')
+    : !least ? say('This is too much for a code on a label. Shorten it.')
+      : trouble ? say('Too small for a phone to read. This text needs {size}: make the code larger or the text shorter.', { size: mm(least) })
+        : `${say('Large enough to scan. The smallest for this text is {size}.', { size: mm(least) })}${/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text) ? ` ${say('For a link that opens by itself, put https:// in front.')}` : ''}`;
 }
 
 /** Ends a change: it becomes a state of the history, is saved on the device, and shows in the row of labels. */
@@ -663,7 +680,7 @@ function listSteps() {
     const tile = document.createElement('button');
     const small = tile.appendChild(document.createElement('canvas'));
     [small.width, small.height] = sizeOf(JSON.parse(state));
-    tile.append(at ? changeOf(steps.states[at - 1], state) : 'Oldest');
+    tile.append(at ? changeOf(steps.states[at - 1], state) : say('Oldest'));
     tile.onclick = () => go(at);
     inView.observe(small);
     return tile;
@@ -686,7 +703,7 @@ function shelf() {
   }));
 }
 
-const nameOf = (one) => one.name ?? one.items.find((item) => item.type === 'text' && item.text)?.text.split('\n')[0].slice(0, 40) ?? 'Label';
+const nameOf = (one) => one.name ?? one.items.find((item) => item.type === 'text' && item.text)?.text.split('\n')[0].slice(0, 40) ?? say('Label');
 
 function open(next) {
   settle();
@@ -731,7 +748,7 @@ const halfMillimetre = (dots, by) => (by > 0 ? Math.floor(dots / 6) + 1 : Math.c
 const COUNTS = {
   length: { get: () => label.length, set: (value) => resize(() => { label.length = value; }), next: (value, by) => value + by, least: 10, most: 200 },
   copies: { get: () => copies, set: (value) => { copies = value; }, next: (value, by) => value + by, least: 1, most: 20, show: () => copies },
-  shift: { get: () => settings.shift, set: (value) => { settings.shift = value; }, next: halfMillimetre, least: -5 * MM, most: 5 * MM, show: () => `${settings.shift > 0 ? '+' : settings.shift < 0 ? '−' : ''}${Math.abs(settings.shift) / MM} mm` },
+  shift: { get: () => settings.shift, set: (value) => { settings.shift = value; }, next: halfMillimetre, least: -5 * MM, most: 5 * MM, show: () => `${settings.shift > 0 ? '+' : settings.shift < 0 ? '−' : ''}${mm(Math.abs(settings.shift))}` },
   feed: { get: () => settings.feed, set: (value) => { settings.feed = value; }, next: halfMillimetre, least: 2 * MM, most: 40 * MM, show: () => mm(settings.feed) },
 };
 
@@ -762,7 +779,7 @@ const DO = {
     const under = Math.max(0, ...label.items.filter((item) => item.type === 'text' || item.type === 'picture').map((item) => shown.boxes.get(item.id).bounds).map((box) => box.y + box.h));
     const [width, height] = sizeOf(label);
     const fits = under && (!label.wide || under + tall <= height);
-    add({ type: 'text', text: 'Text', x: width / 2, y: Math.round(fits ? under : (height - tall) / 2), size, weight: 700, align: 'center' });
+    add({ type: 'text', text: say('Text'), x: width / 2, y: Math.round(fits ? under : (height - tall) / 2), size, weight: 700, align: 'center' });
     $('text').focus();
     $('text').select();
   },
@@ -824,7 +841,7 @@ const DO = {
     labels.unshift({ ...JSON.parse(stateOf(label)), id: uid() });
     for (const item of labels[0].items) item.id = uid();
     open(labels[0]);
-    toast('This is a copy. Change it and print.');
+    toast(say('This is a copy. Change it and print.'));
   },
   'save-label'() {
     $('name').value = nameOf(label);
@@ -841,7 +858,7 @@ const DO = {
     const at = labels.indexOf(gone);
     labels.splice(at, 1);
     if (!labels.length) labels.push({ id: uid(), length: gone.length, wide: gone.wide, items: [] });
-    toast('Label deleted.', () => {
+    toast(say('Label deleted.'), () => {
       labels.splice(at, 0, gone);
       open(gone);
     }, gone);
@@ -861,16 +878,15 @@ function tile(one) {
     const border = !one.size;
     const [width, height] = one.size ?? [204, 96];
     const steps = border ? one.steps(width, height, 6, 0) : one.steps;
-    tiles.set(one, `<button class="tile${!border && width > height * 1.5 ? ' wide' : height > width * 1.5 ? ' tall' : ''}" data-${border ? 'border' : 'design'}="${one.id}" aria-label="${one.name}${border ? ' border' : ''}">`
+    tiles.set(one, `<button class="tile${!border && width > height * 1.5 ? ' wide' : height > width * 1.5 ? ' tall' : ''}" data-${border ? 'border' : 'design'}="${one.id}" aria-label="${border ? say('{name} border', { name: named(one)[0] }) : named(one)[0]}">`
       + `<svg viewBox="0 0 ${width} ${height}">${steps.map(([how, path, wide = 4]) => `<path d="${path}" ${PAINT[how]} stroke-width="${wide}"/>`).join('')}</svg></button>`);
   }
   return tiles.get(one);
 }
 
-const SHELVES = { ...GROUPS, borders: 'Borders' };
+const SHELVES = { ...GROUPS, borders: later('Borders') };
 /** The plain line is an item of its own kind, which stretches; it stands first among the library's lines. */
-const LINE = '<button class="tile wide" data-do="line" aria-label="Line"><svg viewBox="0 0 96 20"><path d="M6 10h84" stroke="#000" stroke-width="4" stroke-linecap="butt"/></svg></button>';
-$('groups').innerHTML = Object.entries(SHELVES).map(([group, name]) => `<button data-group="${group}">${name}</button>`).join('');
+const straightLine = () => `<button class="tile wide" data-do="line" aria-label="${say('Line')}"><svg viewBox="0 0 96 20"><path d="M6 10h84" stroke="#000" stroke-width="4" stroke-linecap="butt"/></svg></button>`;
 
 /**
  * Shows one group of the library, or what the words in the search field find in all of it. A word finds what has a
@@ -883,14 +899,14 @@ function library() {
   const placeOf = (word, texts) => (texts.findIndex((text) => begins(text, word)) + 1 || Infinity) - 1;
   const rank = (...texts) => Math.max(0, ...sought.map((word) => placeOf(word, texts)));
   const found = (all, shelf, more = '') => all
-    .map((one) => [group ? (shelf(one) === group ? 0 : Infinity) : rank(one.name, one.words, SHELVES[shelf(one)] + more), one])
+    .map((one) => [group ? (shelf(one) === group ? 0 : Infinity) : rank(...named(one), say(SHELVES[shelf(one)]) + more), one])
     .filter(([at]) => at < Infinity).sort((one, other) => one[0] - other[0]).map(([, one]) => tile(one)).join('');
-  const line = (group ? group === 'lines' : rank('line', 'plain straight rule divider') < Infinity) ? LINE : '';
+  const line = (group ? group === 'lines' : rank(say('Line'), say('plain straight rule divider')) < Infinity) ? straightLine() : '';
   const designs = line + found([...DESIGNS.values()], (one) => one.group);
-  const borders = found([...BORDERS.values()], () => 'borders', ' frames');
+  const borders = found([...BORDERS.values()], () => 'borders', ` ${say('frames')}`);
   for (const chip of $('groups').children) chip.setAttribute('aria-pressed', chip.dataset.group === group);
   $('groups').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  $('found').innerHTML = (designs && `<div class="tiles">${designs}</div>`) + (borders && `<div class="tiles borders">${borders}</div>`) || '<p>Nothing found. Try another word.</p>';
+  $('found').innerHTML = (designs && `<div class="tiles">${designs}</div>`) + (borders && `<div class="tiles borders">${borders}</div>`) || `<p>${say('Nothing found. Try another word.')}</p>`;
   $('found').scrollTop = 0;
 }
 
@@ -981,7 +997,7 @@ $('file').addEventListener('change', async () => {
   const [file] = $('file').files;
   $('file').value = '';
   const image = file && await createImageBitmap(file).catch(() => null);
-  if (!image) return file && toast('The browser cannot read this file as a picture.');
+  if (!image) return file && toast(say('The browser cannot read this file as a picture.'));
   const small = Math.min(1, 800 / Math.max(image.width, image.height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(image.width * small), height: Math.round(image.height * small) });
   const ctx = canvas.getContext('2d');
@@ -1175,24 +1191,24 @@ $('mat').addEventListener('pointerdown', (event) => {
 
 function tellPrinter() {
   const { state, status } = printer;
-  const trouble = state === 'ready' && status?.stops.length ? status.stops.join(', ') : '';
+  const trouble = state === 'ready' && status?.stops.length ? status.stops.map((stop) => say(stop)).join(', ') : '';
   $('printer').dataset.state = trouble ? 'trouble' : state;
-  $('printer').firstElementChild.textContent = { off: 'Printer', connecting: 'Connecting …', silent: 'S002 is silent', ready: trouble ? `S002: ${trouble}` : 'S002' }[state];
+  $('printer').firstElementChild.textContent = { off: say('Printer'), connecting: say('Connecting …'), silent: say('S002 is silent'), ready: trouble ? `S002: ${trouble}` : 'S002' }[state];
   $('printer-words').textContent = {
-    off: 'Not connected. Print connects by itself.',
-    connecting: 'Connecting …',
-    silent: 'Connected, but the printer sends nothing. Switch it off and on again, then connect once more.',
-    ready: `Connected to the S002.${status?.battery == null ? '' : ` It reports ${status.battery} % battery.`}${trouble && ` It reports: ${trouble}.`}`,
+    off: say('Not connected. Print connects by itself.'),
+    connecting: say('Connecting …'),
+    silent: say('Connected, but the printer sends nothing. Switch it off and on again, then connect once more.'),
+    ready: [say('Connected to the S002.'), status?.battery != null && say('It reports {battery} % battery.', { battery: status.battery }), trouble && say('It reports: {trouble}.', { trouble })].filter(Boolean).join(' '),
   }[state];
-  $('connect').textContent = state === 'off' ? 'Connect' : 'Disconnect';
+  $('connect').textContent = state === 'off' ? say('Connect') : say('Disconnect');
 }
 const printer = printerLink(tellPrinter);
 let job = null;
 
 async function ready() {
-  if (!navigator.bluetooth) throw new Error('This browser cannot use Bluetooth. Open the page in Chrome on Android or on a computer, or in the free Bluefy browser on an iPhone.');
+  if (!navigator.bluetooth) throw new Error(say('This browser cannot use Bluetooth. Open the page in Chrome on Android or on a computer, or in the free Bluefy browser on an iPhone.'));
   if (printer.state !== 'ready') await printer.connect();
-  if (printer.state !== 'ready') throw new Error('The printer is connected but sends nothing. Switch it off and on again, then print once more.');
+  if (printer.state !== 'ready') throw new Error(say('The printer is connected but sends nothing. Switch it off and on again, then print once more.'));
 }
 
 function failed(error) {
@@ -1208,22 +1224,24 @@ function running(words, share) {
   else $('bar').value = share;
 }
 
+const tellStop = () => { $('stop').textContent = job?.stop ? say('Disconnect') : say('Cancel'); };
+
 /** Prints dots that are as wide as the print head, connecting first when no printer is connected. */
 async function print(picture, { shift, feed, times }) {
   if (job) return;
   job = { stop: false };
-  $('stop').textContent = 'Cancel';
-  running('Connecting …');
+  tellStop();
+  running(say('Connecting …'));
   try {
     await ready();
     const started = performance.now();
     const whole = await printer.print(packRows(picture.dots, DOTS, shift), { darkness: settings.darkness, copies: times, between: BETWEEN_COPIES, feed, gap: settings.gap }, {
       stop: () => job.stop,
-      progress: (share, reason) => running(job.stop ? 'Stopping …' : reason ? `The printer waits: ${reason}` : `Printing ${Math.round(share * 100)} %`, share),
+      progress: (share, reason) => running(job.stop ? say('Stopping …') : reason ? say('The printer waits: {reason}', { reason }) : say('Printing {percent} %', { percent: Math.round(share * 100) }), share),
     });
-    toast(whole ? `Printed in ${Math.round((performance.now() - started) / 1000)} s.` : 'Cancelled.');
+    toast(whole ? say('Printed in {seconds} s.', { seconds: Math.round((performance.now() - started) / 1000) }) : say('Cancelled.'));
   } catch (error) {
-    if (job.stop) toast('Cancelled.');
+    if (job.stop) toast(say('Cancelled.'));
     else failed(error);
   } finally {
     job = null;
@@ -1240,12 +1258,12 @@ $('stop').onclick = () => {
   if (!job) return;
   if (job.stop || printer.state !== 'ready') printer.disconnect();
   job.stop = true;
-  $('stop').textContent = 'Disconnect';
+  tellStop();
 };
 $('times').onclick = () => $('options').showModal();
 function tellSnap() {
   $('snap').setAttribute('aria-pressed', settings.snap);
-  $('snap').lastElementChild.textContent = `Auto-align ${settings.snap ? 'on' : 'off'}`;
+  $('snap').lastElementChild.textContent = settings.snap ? say('Auto-align on') : say('Auto-align off');
 }
 $('snap').onclick = () => {
   settings.snap = !settings.snap;
@@ -1259,7 +1277,7 @@ function tellSave() {
   const name = $('name').value.trim();
   const there = saves.some((one) => one.name === name);
   $('save-here').disabled = $('save-file').disabled = !name;
-  $('save-words').textContent = !there ? 'Open brings it back, as it is now.' : name === label.name ? 'This replaces what was saved under this name before.' : `“${name}” is saved already. Saving replaces it.`;
+  $('save-words').textContent = !there ? say('Open brings it back, as it is now.') : name === label.name ? say('This replaces what was saved under this name before.') : say('“{name}” is saved already. Saving replaces it.', { name });
 }
 
 /** Saves the label on the screen under a name, in place of what was saved under it; the label then carries the name. */
@@ -1295,13 +1313,13 @@ function listSaved() {
       $('saved').close();
     };
     deletes.textContent = '✕';
-    deletes.setAttribute('aria-label', `Delete ${one.name}`);
+    deletes.setAttribute('aria-label', say('Delete {name}', one));
     deletes.onclick = () => {
       const at = saves.indexOf(one);
       saves.splice(at, 1);
       keep('s002.saved', JSON.stringify(saves));
       listSaved();
-      toast(`“${one.name}” is no longer saved.`, () => {
+      toast(say('“{name}” is no longer saved.', one), () => {
         saves.splice(at, 0, one);
         keep('s002.saved', JSON.stringify(saves));
         listSaved();
@@ -1313,7 +1331,7 @@ function listSaved() {
 
 /** The file's text for labels, each with the pictures it shows. */
 const packed = (ones) => pack(ones.map((one) => ({ ...one, pictures: Object.fromEntries(one.label.items.filter((item) => item.picture).map((item) => [item.picture, sourceOf(item.picture)])) })));
-const fileName = (name, ending) => `${name.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'label'}${ending}`;
+const fileName = (name, ending) => `${name.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || say('label')}${ending}`;
 
 /** Hands the browser a file to keep or send on. */
 function download(file) {
@@ -1331,17 +1349,17 @@ const labelFile = (name, ones) => new File([packed(ones)], fileName(name, FILE_E
  */
 async function share() {
   settle();
-  if (!label.items.length) return toast('This label is still empty.');
+  if (!label.items.length) return toast(say('This label is still empty.'));
   const name = nameOf(label);
   const link = await toLink(packed([{ name, label: JSON.parse(plain(label)) }]));
   const short = fitsLink(link);
   const file = new File([toPage(name, link)], fileName(name, PAGE_ENDING), { type: 'text/html' });
-  const what = short ? { title: name, text: `“${name}”, a label for the S002 printer:`, url: link } : { files: [file], title: name };
+  const what = short ? { title: name, text: say('“{name}”, a label for the S002 printer:', { name }), url: link } : { files: [file], title: name };
   const code = short ? encode(link, 'L') : null;
-  $('share-name').textContent = `Share “${name}”`;
+  $('share-name').textContent = say('Share “{name}”', { name });
   $('share-words').textContent = short
-    ? `${code ? 'Another phone can scan this. ' : ''}The link holds the label itself, nothing is stored online.`
-    : 'A picture is too large for a link, so this label goes as a file. It opens in this page with a tap.';
+    ? `${code ? `${say('Another phone can scan this.')} ` : ''}${say('The link holds the label itself, nothing is stored online.')}`
+    : say('A picture is too large for a link, so this label goes as a file. It opens in this page with a tap.');
   $('share-send').hidden = !navigator.canShare?.(what);
   $('share-copy').hidden = !short;
   $('share-file').hidden = short;
@@ -1352,12 +1370,12 @@ async function share() {
     code.grid.forEach((dark, at) => { dots[(QUIET + Math.floor(at / code.size)) * size + QUIET + (at % code.size)] = dark; });
     show($('share-code'), { width: size, height: size, dots });
   }
-  const send = () => navigator.share(what).then(() => $('share').close(), (error) => error.name !== 'AbortError' && toast('The share sheet did not open. Tap Send once more.'));
+  const send = () => navigator.share(what).then(() => $('share').close(), (error) => error.name !== 'AbortError' && toast(say('The share sheet did not open. Tap Send once more.')));
   $('share-send').onclick = send;
-  $('share-copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Link copied.'), () => toast('The browser did not let the page copy.'));
+  $('share-copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast(say('Link copied.')), () => toast(say('The browser did not let the page copy.')));
   $('share-file').onclick = () => {
     download(file);
-    toast('The file is with this device\'s downloads.');
+    toast(say('The file is with this device\'s downloads.'));
   };
   $('share').showModal();
   if (!$('share-send').hidden) send();
@@ -1369,22 +1387,22 @@ $('save-here').onclick = () => {
   const name = $('name').value.trim();
   if (!save(name)) return;
   $('save').close();
-  toast(`Saved as “${name}”.`);
+  toast(say('Saved as “{name}”.', { name }));
 };
 $('save-file').onclick = () => {
   const name = $('name').value.trim();
   if (!save(name)) return;
   $('save').close();
   download(labelFile(name, [saves[0]]));
-  toast(`Saved as “${name}”. The file is with this device's downloads.`);
+  toast(`${say('Saved as “{name}”.', { name })} ${say('The file is with this device\'s downloads.')}`);
 };
-$('backup').onclick = () => download(labelFile('S002 labels', saves));
+$('backup').onclick = () => download(labelFile(say('S002 labels'), saves));
 $('load').onclick = () => $('load-file').click();
 
 const readable = (address) => new Promise((resolve, reject) => {
   const image = new Image();
   image.onload = () => (Math.max(image.naturalWidth, image.naturalHeight) <= 4096 ? resolve() : image.onerror());
-  image.onerror = () => reject(new Error('A picture in this label cannot be read.'));
+  image.onerror = () => reject(new Error(say('A picture in this label cannot be read.')));
   image.src = address;
 });
 
@@ -1402,7 +1420,7 @@ async function take(text) {
     const keys = new Map(Object.entries(sent).map(([key, address]) => [key, sourceOf(key) === address ? key : uid()]));
     for (const own of keys.values()) held.add(own);
     for (const [key, own] of keys) {
-      if (own !== key && !keep(`s002.picture.${own}`, sent[key])) throw new Error('This device has no room left for the pictures in this label.');
+      if (own !== key && !keep(`s002.picture.${own}`, sent[key])) throw new Error(say('This device has no room left for the pictures in this label.'));
     }
     for (const item of one.items.filter((each) => each.picture)) item.picture = keys.get(item.picture);
     draw(one, sourceOf, () => {});
@@ -1413,7 +1431,7 @@ async function take(text) {
     added.push({ name: free, label: one });
     return added.at(-1);
   });
-  if (!keep('s002.saved', JSON.stringify([...added, ...saves]))) throw new Error('This device has no room left for this label.');
+  if (!keep('s002.saved', JSON.stringify([...added, ...saves]))) throw new Error(say('This device has no room left for this label.'));
   saves.unshift(...added);
   for (const sheet of document.querySelectorAll('dialog[open]')) sheet.close();
   const without = (list, one) => list.includes(one) && list.splice(list.indexOf(one), 1);
@@ -1421,11 +1439,11 @@ async function take(text) {
     for (const one of added) without(saves, one);
     keep('s002.saved', JSON.stringify(saves));
   };
-  if (taken.length > 1) return toast(`${taken.length} labels are with your saved labels now.`, added.length ? undone : null);
+  if (taken.length > 1) return toast(say('{count} labels are with your saved labels now.', { count: taken.length }), added.length ? undone : null);
   const there = new Set(labels);
   load(taken[0]);
   const opened = label;
-  toast(`Opened “${taken[0].name}”. ${added.length ? 'It is with your saved labels.' : 'You had it already.'}`, added.length ? () => {
+  toast(`${say('Opened “{name}”.', taken[0])} ${added.length ? say('It is with your saved labels.') : say('You had it already.')}`, added.length ? () => {
     undone();
     if (!there.has(opened)) without(labels, opened);
     open(before);
@@ -1468,10 +1486,10 @@ $('copy').onclick = async () => {
   const log = [navigator.userAgent, `settings ${JSON.stringify(settings)}`, ...printer.log].join('\n');
   try {
     await navigator.clipboard.writeText(log);
-    toast('Log copied.');
+    toast(say('Log copied.'));
   } catch {
     Object.assign($('log'), { hidden: false, value: log }).select();
-    toast('Could not copy by itself. The log is selected: copy it by hand.');
+    toast(say('Could not copy by itself. The log is selected: copy it by hand.'));
   }
 };
 
@@ -1487,13 +1505,42 @@ for (const sheet of document.querySelectorAll('dialog')) {
   for (const radio of sheet.querySelectorAll('[type=radio]')) radio.checked = radio.value === String(settings[radio.name]);
 }
 
-new ResizeObserver(fit).observe($('mat'));
-tellPrinter();
-tellSnap();
-pick(null);
-fit();
+/** The texts that stand in the markup, each with the English it is written in. */
+const written = [...document.querySelectorAll('title, body *:not(script)')]
+  .flatMap((part) => [...part.childNodes, part.getAttributeNode('aria-label'), part.getAttributeNode('placeholder')])
+  .filter((node) => node && node.nodeType !== Node.ELEMENT_NODE && /\p{L}/u.test(node.nodeValue))
+  .map((node) => [node, node.nodeValue.trim()]);
+$('language').lastElementChild.append(...Object.entries(LANGUAGES).map(([code, { name }]) => new Option(name, code)));
+
+/** Puts the page into the chosen language, also in the middle of the work: the label and what is picked stay. */
+function translate() {
+  document.documentElement.lang = $('language').lastElementChild.value = language();
+  $('language').children[1].textContent = language().toUpperCase();
+  for (const [node, words] of written) node.nodeValue = node.nodeValue.replace(node.nodeValue.trim(), () => say(words));
+  tiles.clear();
+  $('groups').innerHTML = Object.entries(SHELVES).map(([group, name]) => `<button data-group="${group}">${say(name)}</button>`).join('');
+  $('styles').replaceChildren();
+  $('steps').replaceChildren();
+  tellPrinter();
+  tellSnap();
+  tellStop();
+  pick(pickedId);
+  if (browsing === 'library') library();
+  fit();
+  shelf();
+}
+$('language').onchange = ({ target: { value } }) => {
+  speak(value, LANGUAGES[value]);
+  settings.language = value;
+  keep('s002.settings', JSON.stringify(settings));
+  translate();
+};
+
+// Hidden until here, or the page would show its English for a moment before it turns into the chosen language.
+document.querySelector('.app').hidden = false;
 paint();
-shelf();
+translate();
+new ResizeObserver(fit).observe($('mat'));
 receive();
 </script>
 </body>

@@ -28,6 +28,8 @@ A dragged item lines up with the label's middle and its margins. It is never pul
 
 **Share** opens the phone's share sheet with a link that opens the label in this page. The link holds the label itself, compressed, behind its `#`, a part that browsers do not send to the server, so nothing is stored online. The link is also shown as a code that another phone can scan. A label with a photo is too large for a link and is sent as a small `.s002.html` file, which opens the label when it is tapped; **Open a file** takes that file too. A label that arrives is opened and kept among the saved ones under its own name, with a number behind it when that name is taken, so nothing on the receiving device is replaced. A damaged or foreign link or file is refused with a message.
 
+The button with the globe at the top switches the designer between English and German, at any moment and without touching the label. It starts in German in a German browser and in English in any other, and remembers the choice on the device. What stands on a label is never translated. The printer test page and the printer's log are in English only.
+
 **Printer** at the top holds what belongs to the printer: the calibration strip and the two numbers read off it (sideways position, paper after a label), how fast a job is sent, and **Copy log**, which copies what the page sent and received.
 
 ## The printer test
@@ -76,9 +78,13 @@ sudo tailscale serve --bg --https=5002 http://127.0.0.1:5002
 
 `sudo tailscale serve --https=5002 off` takes the page off the tailnet again. On a machine with other Tailscale entries, never run `tailscale serve reset`: it takes them all off.
 
+## Languages
+
+Every text is written in English where it is used, in the markup or as `say('…')`, and `web/languages/de.js` holds the German under that English text, with the German names and search words of the library's drawings. Another language is one more table in `web/languages/`, named in `LANGUAGES` in `web/index.html`. `node --test` names each text and drawing that a table lacks.
+
 ## Tests
 
-`node --test` checks that the bytes the pages send are the ones the vendor library builds, that the status of the first real S002 is read as the library reads it, how a picture becomes black and white, and how a job is paced against a simulated printer that grants and withdraws its allowance. For the designer it checks that a dragged item rests on a line and leaves it without a jump, that an item follows two fingers and rests on right angles, that a label can go back and forward through its changes and that these give way when the device is full, that a label comes back from its file and its link as it went in, that a damaged or hostile one is refused or reduced to what can be drawn, that QR codes are the ones two independent readers have read back, that every design and border of the library can be drawn, and that none a label may name has left the library (`test/published.json`; a new one is added there).
+`node --test` checks that the bytes the pages send are the ones the vendor library builds, that the status of the first real S002 is read as the library reads it, how a picture becomes black and white, and how a job is paced against a simulated printer that grants and withdraws its allowance. For the designer it checks that a dragged item rests on a line and leaves it without a jump, that an item follows two fingers and rests on right angles, that a label can go back and forward through its changes and that these give way when the device is full, that a label comes back from its file and its link as it went in, that a damaged or hostile one is refused or reduced to what can be drawn, that QR codes are the ones two independent readers have read back, that every language has all texts and all names of the library, that every design and border of the library can be drawn, and that none a label may name has left the library (`test/published.json`; a new one is added there).
 
 ## Credits
 

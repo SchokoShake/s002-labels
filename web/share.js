@@ -1,3 +1,5 @@
+import { language, say } from './say.js';
+
 /**
  * A label as a link that carries it, so that nothing is stored on any server: the file's text (see file.js),
  * compressed, behind the page's public address. The part after # never leaves the browser. `v` counts the ways of
@@ -24,7 +26,7 @@ export const fitsLink = (link) => link.length <= LONGEST;
 export async function fromLink(link) {
   const [, letters, version] = link.match(SHAPE) ?? [];
   if (!letters) return null;
-  if (Number(version ?? 1) > 1) throw new Error('This label comes from a newer version of this page. Reload the page and try again.');
+  if (Number(version ?? 1) > 1) throw new Error(say('This label comes from a newer version of this page. Reload the page and try again.'));
   try {
     const packed = Uint8Array.from(atob(letters.replace(/-/g, '+').replace(/_/g, '/')), (letter) => letter.charCodeAt(0));
     const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
@@ -34,13 +36,13 @@ export async function fromLink(link) {
       size += part.value.length;
       if (size > MOST) {
         reader.cancel().catch(() => {});
-        throw new Error('too large');
+        throw new Error();
       }
       parts.push(part.value);
     }
     return await new Blob(parts).text();
   } catch {
-    throw new Error('This link is damaged or cut short. Ask for it again, or for a file.');
+    throw new Error(say('This link is damaged or cut short. Ask for it again, or for a file.'));
   }
 }
 
@@ -49,9 +51,9 @@ export const PAGE_ENDING = '.s002.html';
 /** A label too large for a link, as a page that opens the link by itself: phones hand on .html files, but not .json. */
 export function toPage(name, link) {
   const shown = name.replace(/[&<>"]/g, (letter) => `&#${letter.charCodeAt(0)};`);
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${shown}</title>
-<body style="font: 1.2rem/1.5 system-ui, sans-serif; margin: 2rem"><p>“${shown}” is a label for the S002 sticker printer.</p>
-<p><a href="${link.replace('&', '&amp;')}">Open the label</a></p>
+  return `<!doctype html><html lang="${language()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${shown}</title>
+<body style="font: 1.2rem/1.5 system-ui, sans-serif; margin: 2rem"><p>${say('“{name}” is a label for the S002 sticker printer.', { name: shown })}</p>
+<p><a href="${link.replace('&', '&amp;')}">${say('Open the label')}</a></p>
 <script>location.replace(document.links[0].href)</script>
 `;
 }
