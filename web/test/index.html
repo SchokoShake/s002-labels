@@ -61,7 +61,7 @@ strong.bad, .checks .bad::before { color: var(--bad); }
 <body>
 <main>
   <h1>S002 printer test</h1>
-  <p>This page finds out why the ORGSTA S002 mini sticker printer does not print, with steps 1 to 5, or does not print well: for that do step 1, then the <a href="#quality">four test prints</a>. Whatever happens, the log at the bottom has it: copy it and send it back.</p>
+  <p>This page finds out why the ORGSTA S002 mini sticker printer does not print, with steps 1 to 5, or does not print well: for that do step 1, then the <a href="#quality">check print</a>. Whatever happens, the log at the bottom has it: copy it and send it back.</p>
   <ul class="checks" id="checks"></ul>
   <p>Use Chrome on Android or on a computer. On an iPhone, Safari cannot use Bluetooth from a web page: install the free <strong>Bluefy</strong> browser and open this address in it. Chrome on Linux needs “Experimental Web Platform features” switched on at <code>chrome://flags</code> first.</p>
 
@@ -128,22 +128,20 @@ strong.bad, .checks .bad::before { color: var(--bad); }
   </section>
 
   <section id="quality">
-    <h2>Four test prints: slow, spotted, or lines missing</h2>
-    <p>Do step 1, then press A to D in turn. Each prints the same pattern with its letter on it, 2 cm long, and changes one thing.</p>
-    <p><button id="try-A">A</button> As the app sent labels until now, with a rest after every 20 bytes.</p>
-    <p><button id="try-B">B</button> As the app sends them now: the same 20 bytes, at a steady pace.</p>
-    <p><button id="try-C">C</button> Like B, in packets of 180 bytes, as the vendor's code sends over Low Energy. The page first asks, without paper, whether the printer takes them. The printer may switch itself off: nothing is broken, switch it on again and do step 1 once more.</p>
-    <p><button id="try-D">D</button> Like B, with the motor at speed setting 50 instead of 85.</p>
+    <h2>Check print: labels come out slow, spotted, or with lines missing</h2>
+    <p>Do step 1, then print it. It is 2 cm long and is sent the way the label designer sends labels, at the sideways position set there.</p>
+    <p><button id="quality-print">Print the check pattern</button></p>
     <p class="result" id="quality-result" role="status"></p>
-    <p>What to look for:</p>
+    <p><strong class="good">Good:</strong> the black block is even, 14 mm wide and 20 mm long. Beside it are 20 thin lines and four slanting lines without a step.</p>
+    <p><strong class="bad">If not:</strong></p>
     <ul>
-      <li><strong>The seconds above, for A and B:</strong> B should need less than half of A's time. If it does not, the Bluetooth connection is the brake, and C shows whether larger packets help.</li>
-      <li><strong>White hairlines across the black block,</strong> but all 20 thin lines are there and the slanting lines run on straight: no data was lost, the paper stopped and started because data came too slowly. B must then be better than A.</li>
-      <li><strong>Fewer than 20 thin lines, or a slanting line that jumps sideways:</strong> rows were lost on the way to the printer.</li>
-      <li><strong>Spots that look the same on all four:</strong> it is not the sending but the print head, the paper or the battery. A print from Snap &amp; Tag on the same roll must then show them too.</li>
-      <li><strong>All four clean, but a label is spotted:</strong> it is the label. A picture set to “Photo” prints its greys as dots; “Solid” does not.</li>
+      <li><strong>White lines across the block, a block shorter than 19 mm, or steps in the slanting lines:</strong> the paper stopped and started because data came too slowly. The result above says how large the packets were. At 20 bytes the phone or the printer refused larger ones: switch both off and on and try again.</li>
+      <li><strong>Fewer than 20 thin lines:</strong> rows were lost on the way to the printer.</li>
+      <li><strong>Spots at the same place on a second print:</strong> it is the print head, the paper or the battery. A print from Snap &amp; Tag on the same roll must then show them too.</li>
+      <li><strong>Clean, but a label is spotted:</strong> it is the label. A picture set to “Photo” prints its greys as dots; “Solid” does not.</li>
+      <li><strong>Clean, but not in the middle of the paper:</strong> print the calibration strip in the label designer, under “Printer”.</li>
     </ul>
-    <p>Then copy the log, which has the time each print took, and send it with a photo of the four strips.</p>
+    <p>Then copy the log and send it with a photo of the print.</p>
   </section>
 
   <section>
@@ -192,7 +190,7 @@ strong.bad, .checks .bad::before { color: var(--bad); }
 
 <script type="module">
 import { answerOf, fullId } from '../bluetooth.js';
-import { PACES, PIECE, pacedSender } from '../pacing.js?v=3';
+import { PACES, PIECE, largestPacket, pacedSender } from '../pacing.js?v=4';
 import { DOTS, describe, describeFlowControl, hex, isHeartbeat, messagesForConnection, packRows, splitMessages, statusOf } from '../s002.js?v=2';
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
@@ -208,12 +206,6 @@ const ABILITIES = [
 const WAYS = {
   quiet: { put: 'writeValueWithoutResponse', pace: PACES.careful, words: 'without confirmations' },
   confirmed: { put: 'writeValueWithResponse', pace: { time: () => 0, late: 0 }, words: 'with each piece confirmed' },
-};
-const TRIES = {
-  A: { pace: PACES.careful },
-  B: { pace: PACES.steady },
-  C: { pace: PACES.steady, size: 180 },
-  D: { pace: PACES.steady, speed: 50 },
 };
 const TALK_WAIT = 8000;
 
@@ -232,6 +224,8 @@ let answered = null;
 /** One per way of writing. FF03 allows packets written without confirmation; the confirmed ones wait for their confirmation. */
 let senders = null;
 let lastStatus = null;
+/** A whole label brings a report on FF03 for every few packets: they would bury the rest of the log. */
+let quietly = false;
 /** While a step runs no other may start: what two of them write would mix on the way to the printer. */
 let busy = false;
 
@@ -252,7 +246,7 @@ function refresh() {
   $('serial').disabled = busy || !('serial' in navigator);
   $('disconnect').disabled = !link;
   for (const id of ['ask', 'feed', 'print']) $(id).disabled = busy || !link;
-  for (const id of ['how', ...Object.keys(TRIES).map((letter) => `try-${letter}`)]) $(id).disabled = busy || !link?.lowEnergy;
+  for (const id of ['how', 'quality-print']) $(id).disabled = busy || !link?.lowEnergy;
   for (const note of document.querySelectorAll('.via')) {
     note.textContent = link ? `goes over ${link.over}` : 'connect first: step 1 or plan B';
   }
@@ -271,14 +265,15 @@ function setLink(next) {
 
 async function disconnect() {
   const old = link;
+  senders?.quiet.end();
   setLink(null);
   await old?.close();
 }
 
 function received(from, bytes) {
   if (from === 'FF03') {
-    log(`RX FF03: ${hex(bytes)} = ${describeFlowControl(bytes)}`);
-    if (bytes[0] === 1) senders.quiet.grant(bytes[1]);
+    if (!quietly) log(`RX FF03: ${hex(bytes)} = ${describeFlowControl(bytes)}`);
+    senders.quiet.hear(bytes);
     return;
   }
   log(`RX ${from}: ${hex(bytes)}`);
@@ -304,6 +299,7 @@ async function send(parts, how) {
 
 function disconnected() {
   log('Bluetooth connection closed');
+  senders.quiet.end();
   if (link?.lowEnergy) setLink(null);
 }
 
@@ -385,8 +381,8 @@ async function findPrinter() {
       const before = { ...counts };
       await senders[way].send(all, { pace, size });
       const since = (count) => Math.round(counts[count] - before[count]);
-      return `in ${since('pieces')} write${since('pieces') === 1 ? '' : 's'} of at most ${size} bytes, ${WAYS[way].words}, `
-        + `${since('waited')} ms waited for FF03, ${since('unallowed')} written without its allowance`;
+      return `in ${since('packets')} write${since('packets') === 1 ? '' : 's'} of at most ${size} bytes, ${WAYS[way].words}, `
+        + `${since('reports')} reports on FF03 that add up to ${since('granted')}, ${since('waited')} ms waited for them`;
     },
     close: () => device.gatt.disconnect(),
   });
@@ -505,58 +501,50 @@ async function printBar() {
 }
 
 /**
- * What every test print shows: a black block, which must be even; 20 lines one dot thin, to be counted; and slanting
- * lines, on which one lost message, four rows, makes a jump of a millimetre.
+ * The check print: a black block, which must be even and as long as it was sent; 20 lines one dot thin, to be counted;
+ * and slanting lines, which break where the paper stops. The outer 3 mm stay free for the sideways position.
  */
-function pattern(letter) {
+function pattern() {
   const height = 240;
   const pen = new OffscreenCanvas(DOTS, height).getContext('2d');
-  pen.fillRect(0, 0, 192, height);
-  for (let line = 0; line < 20; line++) pen.fillRect(216, 6 + line * 12, line % 5 === 4 ? 168 : 132, 1);
+  pen.fillRect(36, 0, 168, height);
+  for (let line = 0; line < 20; line++) pen.fillRect(228, 6 + line * 12, line % 5 === 4 ? 144 : 108, 1);
   pen.lineWidth = 4;
-  pen.beginPath();
   for (let top = 0; top < height; top += 60) {
-    pen.moveTo(402, top);
-    pen.lineTo(574, top + 60);
+    pen.moveTo(388, top);
+    pen.lineTo(540, top + 60);
   }
   pen.stroke();
-  pen.globalCompositeOperation = 'destination-out';
-  pen.font = '700 130px system-ui, sans-serif';
-  pen.textAlign = 'center';
-  pen.fillText(letter, 96, 166);
   const { data } = pen.getImageData(0, 0, DOTS, height);
   return Uint8Array.from({ length: DOTS * height }, (_, at) => (data[at * 4 + 3] >= 128 ? 1 : 0));
 }
 
-/** The first way of writing in which the printer answers questions that fill one write of `size` bytes. */
-async function wayFor(size) {
-  for (const way of Object.keys(WAYS)) {
-    log(`Does the printer take ${size} bytes in one write, ${WAYS[way].words}?`);
-    const answers = await answersTo(() => send(messages.questionsFilling(size), { way, size }));
-    log(`   ${answers.length} answers to ${size / 10} questions`);
-    if (answers.some((answer) => answer.startsWith('serial number'))) return way;
-  }
-  return null;
+async function arrives(size) {
+  log(`Does a packet of ${size} bytes arrive whole?`);
+  const answers = await answersTo(() => send(messages.questionsFilling(size), { way: 'quiet', size }));
+  log(`   ${answers.length} answers to ${size / 10} questions`);
+  return answers.some((answer) => answer.startsWith('serial number'));
 }
 
-async function printPattern(letter) {
-  const { pace, size = PIECE, speed } = TRIES[letter];
-  show('quality', '', `Sending ${letter} …`);
-  const way = size === PIECE ? 'quiet' : await wayFor(size);
-  if (!way) {
-    show('quality', 'bad', `${letter} was not printed: the printer does not take packets of ${size} bytes from this browser. That is a result too. Go on with the next one.`);
-    return;
-  }
-  const job = [...messages.label(packRows(pattern(letter), DOTS), 12, speed), ...messages.feed()].map(([, bytes]) => bytes);
+async function printPattern() {
+  show('quality', '', 'Sending …');
+  const size = await largestPacket(senders.quiet.announced, arrives);
+  const { shift = 0 } = JSON.parse(localStorage.getItem('s002.settings')) ?? {};
+  const job = [...messages.label(packRows(pattern(), DOTS, shift), 12), ...messages.feed()].map(([, bytes]) => bytes);
   const started = performance.now();
-  const written = await link.send(job, { way, pace, size });
-  const seconds = (performance.now() - started) / 1000;
-  show('quality', '', `${letter} was sent in ${seconds.toFixed(1)} s, ${(20 / seconds).toFixed(1)} mm of label a second: ${job.reduce((sum, bytes) => sum + bytes.length, 0)} bytes ${written}.`);
+  quietly = true;
+  try {
+    const written = await link.send(job, { way: 'quiet', pace: PACES.steady, size });
+    const seconds = (performance.now() - started) / 1000;
+    show('quality', '', `Sent in ${seconds.toFixed(1)} s, at sideways position ${shift} dots: ${job.reduce((sum, bytes) => sum + bytes.length, 0)} bytes ${written}.`);
+  } finally {
+    quietly = false;
+  }
 }
 
 const steps = [
   ['find', findPrinter], ['serial', openSerial], ['ask', askQuestions], ['feed', feedPaper], ['print', printBar],
-  ...Object.keys(TRIES).map((letter) => [`try-${letter}`, () => printPattern(letter), 'quality']),
+  ['quality-print', printPattern, 'quality'],
 ];
 for (const [button, action, step = button] of steps) {
   $(button).addEventListener('click', async () => {
