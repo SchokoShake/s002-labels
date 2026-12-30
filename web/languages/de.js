@@ -140,7 +140,7 @@ export default {
     'Fold the strip in half lengthwise. With the fold on 0 the print is in the middle; otherwise add the number at the fold.': 'Falte den Streifen längs in der Mitte. Liegt der Falz auf der 0, sitzt der Druck mittig; sonst rechne die Zahl am Falz dazu.',
     'Paper after a label': 'Papier nach dem Etikett',
     'Less': 'Weniger',
-    'The number on the line that sits at the tear-off edge goes here.': 'Stell hier die Zahl der Linie ein, die genau an der Abrisskante liegt.',
+    'Every label is printed with this. On the strip an arrow marks it: with the arrow at the tear-off edge it is right; otherwise set the number of the line at the edge. That number is the same on every strip, only the arrow moves.': 'Damit wird jedes Etikett gedruckt. Auf dem Teststreifen markiert es ein Pfeil: Liegt der Pfeil an der Abrisskante, stimmt es; sonst stell die Zahl der Linie an der Kante ein. Diese Zahl ist auf jedem Streifen gleich, nur der Pfeil wandert.',
     'Sending': 'Übertragung',
     'How fast the label is sent': 'Wie schnell das Etikett übertragen wird',
     'Steady': 'Gleichmäßig',
@@ -150,7 +150,7 @@ export default {
     'Copy log': 'Protokoll kopieren',
     'Printer test page': 'Druckertest (Englisch)',
     'Log': 'Protokoll',
-    'Sideways: fold the strip\nin half lengthwise, read\nthe scale at the fold.\n\nFeed: read the line at\nthe tear-off edge.\n\nPrinted at {position}': 'Seitlich: Streifen längs\nin der Mitte falten und\nZahl am Falz ablesen.\n\nPapier: Zahl der Linie\nan der Abrisskante\nablesen.\n\nGedruckt bei {position}',
+    'Sideways, now {position}:\nFold in half lengthwise. Fold on 0: done.\nIf not, add the number there.\nPaper after a label, now {feed}:\nArrow at the tear-off edge: done.\nIf not, set the number of the line there.': 'Seitlich, jetzt {position}:\nLängs mittig falten. Falz auf 0: fertig.\nSonst die Zahl am Falz dazurechnen.\nPapier nach dem Etikett, jetzt {feed}:\nPfeil an der Abrisskante: fertig.\nSonst die Zahl der Linie dort einstellen.',
 
     'Save this label': 'Etikett speichern',
     'Name': 'Name',

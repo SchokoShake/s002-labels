@@ -206,14 +206,17 @@ export function thumb(canvas, label, sources, redraw, tall) {
 }
 
 /**
- * The calibration strip, to be printed where labels are and with `feed` dots of paper after it. Across the top a scale
+ * The calibration strip, to be printed where labels are and with `after` dots of paper after it. Across the top a scale
  * in millimetres from the middle of a label: where the strip folds in half lengthwise lies the middle of the paper.
- * Below it lines numbered by how many millimetres the paper has moved since the head printed them, once the
- * strip is out: the line at the tear-off edge carries the feed that brings a label's end there. `position` is the
- * sideways position it is printed at, in words: two strips that look alike then say whether anything was changed.
+ * At the end lines numbered by how many millimetres the paper has moved since the head printed them, once the
+ * strip is out: the line at the tear-off edge carries the feed that brings a label's end there. It is the same on every
+ * strip, whatever is set, so an arrow marks `feed`, the dots that labels are fed. `words` are the settings as the page
+ * shows them. The instructions stand before the lines, where the printer does not cover them.
  */
-export function calibrationStrip(feed, position) {
-  const height = 36 * MM;
+export function calibrationStrip(after, feed, words) {
+  const height = 48 * MM;
+  const last = 26 * MM;
+  const rowOf = (dots) => height - 1 - (dots - after);
   blank(DOTS, height);
   pen.fillRect(0, 6, DOTS, 3);
   pen.fillRect(0, 6, 3, 40);
@@ -226,15 +229,23 @@ export function calibrationStrip(feed, position) {
     pen.fillRect(x - 1, 6, 2, half % 10 === 0 ? 36 : half % 2 === 0 ? 22 : Math.abs(half) < 12 ? 11 : 0);
     if (half % 10 === 0) pen.fillText(half ? `${half > 0 ? '+' : '−'}${Math.abs(half / 2)}` : '0', x, 80);
   }
-  pen.font = `700 36px ${FONT}`;
   pen.textAlign = 'left';
-  for (let mm = Math.ceil(feed / MM); mm <= 26; mm++) {
-    const y = height - 1 - (mm * MM - feed);
+  say('Sideways, now {position}:\nFold in half lengthwise. Fold on 0: done.\nIf not, add the number there.\nPaper after a label, now {feed}:\nArrow at the tear-off edge: done.\nIf not, set the number of the line there.', words).split('\n')
+    .forEach((line, at) => {
+      pen.font = `${at % 3 ? 400 : 700} 24px ${FONT}`;
+      pen.fillText(line, 30, 118 + at * 27);
+    });
+  pen.font = `700 36px ${FONT}`;
+  for (let mm = Math.ceil(after / MM); mm * MM <= last; mm++) {
+    const y = rowOf(mm * MM);
     pen.fillRect(30, y - 1, mm % 5 === 0 ? 120 : 60, 3);
     if (mm % 5 === 0) pen.fillText(mm, 166, y);
   }
-  pen.font = `24px ${FONT}`;
-  say('Sideways: fold the strip\nin half lengthwise, read\nthe scale at the fold.\n\nFeed: read the line at\nthe tear-off edge.\n\nPrinted at {position}', { position }).split('\n')
-    .forEach((words, at) => pen.fillText(words, 270, 150 + at * 32));
+  if (feed <= last) {
+    const y = rowOf(feed);
+    pen.fillRect(230, y - 2, 170, 5);
+    pen.fill(new Path2D(`M222 ${y + 0.5}l30 -14v28z`));
+    pen.fillText(words.feed, 412, y);
+  }
   return dotsOf(DOTS, height);
 }
