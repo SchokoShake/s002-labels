@@ -6,7 +6,7 @@ It is online at **https://schokoshake.github.io/s002-labels/** and needs a brows
 
 It holds two pages: the **label designer** at the main address and the **printer test** under `/test/`. The message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
 
-Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, sends its status every five seconds in the known format, and in the third test printed the test bar and fed paper. Whole labels from the designer print too, but came out more slowly than from the vendor's app, slightly spotted and with single lines missing; they are sent faster since, and the four test prints on the test page are to show whether that was the cause. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the pages have Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, what each test showed, and how the designer sends a label.
+Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, sends its status every five seconds in the known format, and in the third test printed the test bar and fed paper. Whole labels from the designer print too; the first came out slowly, slightly spotted and with single lines missing, because small pieces of data arrived too slowly and the paper stopped and started. A test strip sent in large packets came out clean, and labels are sent that way since. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the pages have Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, what each test showed, and how the designer sends a label.
 
 ## The label designer
 
@@ -30,7 +30,7 @@ A dragged item lines up with the label's middle and its margins. It is never pul
 
 The button with the globe at the top switches the designer between English and German, at any moment and without touching the label. It starts in German in a German browser and in English in any other, and remembers the choice on the device. What stands on a label is never translated. The printer test page and the printer's log are in English only.
 
-**Printer** at the top holds what belongs to the printer: the paper roll, the calibration strip and the two numbers it checks (sideways position, paper after a label), how a job is sent, and **Copy log**, which copies what the page sent and received. The printer cannot measure its paper, so the roll, 57 or 53 mm, is picked once; the print then moves to where the vendor's app has the middle of that roll, and each roll keeps its own sideways position.
+**Printer** at the top holds what belongs to the printer: the paper roll, the calibration strip and the two numbers it checks (sideways position, paper after a label), how a job is sent, and **Copy log**, which copies what the page sent and received. The printer cannot measure its paper, so the roll, 57 or 53 mm, is picked once, which gives the position the vendor's app uses for it. Where the middle of the paper really is shows the calibration strip; the sideways position is then set in steps of half a millimetre and kept for each roll. A position that was set before the first pick stays.
 
 ## The printer test
 
@@ -43,7 +43,7 @@ For a printer that does not print, the page walks through four steps and says fo
 3. Feed paper only.
 4. Print the test bar.
 
-For one that prints badly it has four test prints, 2 cm each, of one pattern: as labels were sent until now (A), as they are sent now (B), in large packets (C) and at a lower motor speed (D). It says what to look for on the strips.
+For one that prints badly it has a check print, 2 cm long, sent as the designer sends labels and at the sideways position set there. It says what to look for on it.
 
 The log at the bottom records every byte sent and received, with its meaning in words, and can be copied. Plan B on the same page does steps 2 to 4 over Bluetooth serial, for a computer whose Bluetooth settings pair the S002.
 
@@ -86,7 +86,7 @@ Every text is written in English where it is used, in the markup or as `say('…
 
 ## Tests
 
-`node --test` checks that the bytes the pages send are the ones the vendor library builds, that the status of the first real S002 is read as the library reads it, how a picture becomes black and white, and how a job is paced against a simulated printer that grants and withdraws its allowance. For the designer it checks that a dragged item rests on a line and leaves it without a jump, that an item follows two fingers and rests on right angles, that a label can go back and forward through its changes and that these give way when the device is full, that a label comes back from its file and its link as it went in, that a damaged or hostile one is refused or reduced to what can be drawn, that QR codes are the ones two independent readers have read back, that every language has all texts and all names of the library, that every design and border of the library can be drawn, and that none a label may name has left the library (`test/published.json`; a new one is added there).
+`node --test` checks that the bytes the pages send are the ones the vendor library builds, that the status of the first real S002 is read as the library reads it, how a picture becomes black and white, that picking a paper roll moves the printed dots, and how a job is sent to a simulated printer that grants and withdraws its allowance. For the designer it checks that a dragged item rests on a line and leaves it without a jump, that an item follows two fingers and rests on right angles, that a label can go back and forward through its changes and that these give way when the device is full, that a label comes back from its file and its link as it went in, that a damaged or hostile one is refused or reduced to what can be drawn, that QR codes are the ones two independent readers have read back, that every language has all texts and all names of the library, that every design and border of the library can be drawn, and that none a label may name has left the library (`test/published.json`; a new one is added there).
 
 ## Credits
 

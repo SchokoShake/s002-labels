@@ -366,15 +366,14 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
   <p id="printer-words" role="status"></p>
   <div class="row"><button class="btn" id="connect"></button><button class="btn" id="feed">Feed paper</button></div>
 
-  <h3>Fit the print to this printer</h3>
+  <h3>Centre the print on the paper</h3>
   <div class="pair">Paper roll
     <fieldset class="seg" aria-label="Width of the paper roll">
       <label><input type="radio" name="paper" value="57"><span>57 mm</span></label>
       <label><input type="radio" name="paper" value="53"><span>53 mm</span></label>
     </fieldset>
-    <p>The printer cannot measure its paper. Pick the roll that is in it, and the print moves to where its middle should be.</p>
+    <p>The printer cannot measure its paper. The roll gives a first position; one that you have set below stays. The strip shows where the middle really is.</p>
   </div>
-  <p>Then print the strip. It shows whether the two numbers below are right.</p>
   <button class="btn" id="strip">Print calibration strip</button>
   <div class="pair">Move the print sideways
     <div class="count" data-count="shift"><button data-step="-1" aria-label="To the left">−</button><output></output><button data-step="1" aria-label="To the right">+</button></div>
@@ -429,11 +428,12 @@ import { BORDERS } from './borders.js?v=4';
 import { DESIGNS, GROUPS } from './designs.js?v=6';
 import { FILE_ENDING, pack, unpack } from './file.js?v=4';
 import { changeOf, historyIn } from './history.js?v=2';
-import GERMAN from './languages/de.js?v=2';
+import GERMAN from './languages/de.js?v=3';
 import { turned } from './mono.js?v=2';
-import { printerLink } from './printer.js?v=4';
+import { takeRoll } from './paper.js';
+import { printerLink } from './printer.js?v=5';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
-import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=9';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=10';
 import { DOTS, packRows } from './s002.js';
 import { language, later, named, say, speak } from './say.js';
 import { PAGE_ENDING, fitsLink, fromLink, toLink, toPage } from './share.js?v=2';
@@ -443,11 +443,6 @@ import { boundsOf, carry, setAngle, toNextStraight, toStraight, twist } from './
 const EDGE = 2 * MM;
 const BETWEEN_COPIES = 3 * MM;
 const STRIP_FEED = 2 * MM;
-/**
- * By how many dots a label moves so that its middle lies where the vendor app has it on each roll: its page is 554 dots
- * wide and begins 6 dots into the print head on 57 mm paper, 15 dots on 53 mm.
- */
-const MIDDLES = { 57: -5, 53: 4 };
 const LEAST = { text: 18, picture: 24, design: 24, line: 24, qr: 72 };
 /** How far a finger travels, in screen pixels, while a dragged item rests on a line it lines up with. */
 const HOLD = 7;
@@ -1237,7 +1232,7 @@ function running(words, share) {
 
 const tellStop = () => { $('stop').textContent = job?.stop ? say('Disconnect') : say('Cancel'); };
 
-/** Prints dots that are as wide as the print head, connecting first when no printer is connected. */
+/** Prints dots that are as wide as the print head, connecting first when no printer is connected. Answers whether all of it was printed. */
 async function print(picture, { shift, feed, times }) {
   if (job) return;
   job = { stop: false };
@@ -1251,6 +1246,7 @@ async function print(picture, { shift, feed, times }) {
       progress: (share, reason) => running(job.stop ? say('Stopping …') : reason ? say('The printer waits: {reason}', { reason }) : say('Printing {percent} %', { percent: Math.round(share * 100) }), share),
     });
     toast(whole ? say('Printed in {seconds} s.', { seconds: Math.round((performance.now() - started) / 1000) }) : say('Cancelled.'));
+    return whole;
   } catch (error) {
     if (job.stop) toast(say('Cancelled.'));
     else failed(error);
@@ -1489,9 +1485,11 @@ addEventListener('hashchange', receive);
 $('printer').onclick = () => $('settings').showModal();
 $('connect').onclick = () => (printer.state === 'off' ? ready().catch(failed) : printer.disconnect());
 $('feed').onclick = () => ready().then(() => printer.feed(settings.feed)).catch(failed);
-$('strip').onclick = () => {
+$('strip').onclick = async () => {
   $('settings').close();
-  print(calibrationStrip(STRIP_FEED), { shift: settings.shift, feed: STRIP_FEED, times: 1 });
+  if (!await print(calibrationStrip(STRIP_FEED, COUNTS.shift.show()), { shift: settings.shift, feed: STRIP_FEED, times: 1 })) return;
+  $('settings').showModal();
+  $('strip').scrollIntoView();
 };
 $('copy').onclick = async () => {
   const log = [navigator.userAgent, `settings ${JSON.stringify(settings)}`, ...printer.log].join('\n');
@@ -1504,21 +1502,14 @@ $('copy').onclick = async () => {
   }
 };
 
-/** Each roll keeps the sideways position that was set for it. One that was measured before a roll was picked belongs to the first pick. */
-function takeRoll(width) {
-  const known = settings.paper ? settings.shifts[width] : settings.shift || undefined;
-  settings.shifts = { ...settings.shifts, ...(settings.paper && { [settings.paper]: settings.shift }) };
-  settings.shift = known ?? MIDDLES[width];
-  settings.paper = width;
-  fill();
-  place();
-}
-
 for (const sheet of document.querySelectorAll('dialog')) {
   sheet.addEventListener('input', ({ target }) => {
     if (target.type !== 'radio') return;
-    if (target.name === 'paper') takeRoll(Number(target.value));
-    else settings[target.name] = target.name === 'darkness' ? Number(target.value) : target.value;
+    if (target.name === 'paper') {
+      takeRoll(settings, Number(target.value));
+      fill();
+      place();
+    } else settings[target.name] = target.name === 'darkness' ? Number(target.value) : target.value;
     keep('s002.settings', JSON.stringify(settings));
   });
   sheet.addEventListener('click', ({ target }) => {

@@ -209,9 +209,10 @@ export function thumb(canvas, label, sources, redraw, tall) {
  * The calibration strip, to be printed where labels are and with `feed` dots of paper after it. Across the top a scale
  * in millimetres from the middle of a label: where the strip folds in half lengthwise lies the middle of the paper.
  * Below it lines numbered by how many millimetres the paper has moved since the head printed them, once the
- * strip is out: the line at the tear-off edge carries the feed that brings a label's end there.
+ * strip is out: the line at the tear-off edge carries the feed that brings a label's end there. `position` is the
+ * sideways position it is printed at, in words: two strips that look alike then say whether anything was changed.
  */
-export function calibrationStrip(feed) {
+export function calibrationStrip(feed, position) {
   const height = 36 * MM;
   blank(DOTS, height);
   pen.fillRect(0, 6, DOTS, 3);
@@ -233,7 +234,7 @@ export function calibrationStrip(feed) {
     if (mm % 5 === 0) pen.fillText(mm, 166, y);
   }
   pen.font = `24px ${FONT}`;
-  say('Sideways: fold the strip\nin half lengthwise, read\nthe scale at the fold.\n\nFeed: read the line at\nthe tear-off edge.').split('\n')
-    .forEach((words, at) => pen.fillText(words, 270, 200 + at * 32));
+  say('Sideways: fold the strip\nin half lengthwise, read\nthe scale at the fold.\n\nFeed: read the line at\nthe tear-off edge.\n\nPrinted at {position}', { position }).split('\n')
+    .forEach((words, at) => pen.fillText(words, 270, 150 + at * 32));
   return dotsOf(DOTS, height);
 }

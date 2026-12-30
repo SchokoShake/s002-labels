@@ -25,7 +25,7 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 ## Map
 
 - `web/index.html`: the label designer. `web/test/index.html`: the printer test page, kept for diagnosing the printer.
-- `web/s002.js`: message builder and reply reader. `web/pacing.js`: writes a job by the chip's allowance. `web/printer.js`: the designer's connection. `web/bluetooth.js`: ids and rejections the way both Chrome and Bluefy take them. `web/render.js`, `web/mono.js`: a label as dots.
+- `web/s002.js`: message builder and reply reader. `web/pacing.js`: writes a job by the chip's allowance. `web/printer.js`: the designer's connection. `web/bluetooth.js`: ids and rejections the way both Chrome and Bluefy take them. `web/render.js`, `web/mono.js`: a label as dots; `web/paper.js`: where the rolls have their middle.
 - `web/say.js`, `web/languages/`: the page's languages. Write a text in English as `say('…')` or in the markup, and add it, or a new drawing's name, to every table there.
 - `web/designs.js`, `web/borders.js`: the library's drawings, built with `web/art.js`; look at a changed one as dots on `web/test/library.html`. `web/qr.js`: the QR encoder. `web/snap.js`: aligning while dragging. `web/file.js`: labels as files. `web/share.js`: labels as links.
 - `test/`: checks of the bytes, the black-and-white conversion, the pacing, the aligning, the label files and links, the QR codes, and that the library can be drawn. `s002-labels.service`: template for the user service.

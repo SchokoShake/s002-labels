@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PIECE } from '../web/pacing.js';
 import { printerLink } from '../web/printer.js';
-import { messagesForConnection } from '../web/s002.js';
+import { messagesForConnection, splitMessages } from '../web/s002.js';
 
 const HEARTBEAT = [0x64, 0xff, 1, 8, 0, 0x28, 7, 3, 0x10, 9, 3, 0x55, 11, 0, 0, 0, 0, 0x9b];
 const full = (number) => `0000${number.toString(16)}-0000-1000-8000-00805f9b34fb`;
@@ -17,9 +17,11 @@ const failure = (name, message) => Object.assign(new Error(message), { name });
  *   (github.com/openhammy/openHammy/pull/9).
  * - It has no `on…` properties for events (github.com/capacitor-community/bluetooth-le/issues/470).
  * - It sends the whole buffer behind a view that is written (github.com/PhotomancerArt/lightplayer/pull/936).
+ * The phone cuts a packet off after `most` bytes without saying so, and the printer answers the serial number question.
  * `answers` replaces the answer of a step: `list`, `connect` or `service`.
  */
-function standIn({ bluefy = false, answers = {} } = {}) {
+function standIn({ bluefy = false, most = 244, answers = {} } = {}) {
+  let taken = new Uint8Array(0);
   const written = [];
   let named = [];
   const id = (service) => {
@@ -40,11 +42,16 @@ function standIn({ bluefy = false, answers = {} } = {}) {
     },
   }, more);
   const talks = characteristic(0xff01, { async startNotifications() { setTimeout(() => this.say(...HEARTBEAT), 20); } });
-  const allows = characteristic(0xff03, { async startNotifications() { setImmediate(() => this.say(1, 7)); } });
+  const allows = characteristic(0xff03, { async startNotifications() { setImmediate(() => { this.say(1, 7); this.say(2, 240, 0); }); } });
   const takes = characteristic(0xff02, {
     async writeValueWithoutResponse(piece) {
       written.push(bluefy ? [...new Uint8Array(piece.buffer)] : [...piece]);
-      setImmediate(() => allows.say(1, 1));
+      const [messages, rest] = splitMessages(Uint8Array.from([...taken, ...written.at(-1).slice(0, most)]));
+      taken = rest;
+      setImmediate(() => {
+        allows.say(1, 1);
+        for (const [, command] of messages) if (command === 0x12) talks.say(0x64, 0xf2, 1, 1, 0, 0x41, 0, 0, 0, 0, 0x9b);
+      });
     },
   });
   const service = {
@@ -76,20 +83,36 @@ function standIn({ bluefy = false, answers = {} } = {}) {
   return { bluetooth, written };
 }
 
-for (const [browser, bluefy] of [['Chrome', false], ['Bluefy', true]]) {
-  test(`in ${browser} the printer is found and gets a whole job, byte for byte`, async () => {
-    const { bluetooth, written } = standIn({ bluefy });
+const cut = (parts, size) => {
+  const bytes = parts.flatMap(([, message]) => [...message]);
+  return Array.from({ length: Math.ceil(bytes.length / size) }, (_, at) => bytes.slice(at * size, (at + 1) * size));
+};
+
+for (const [phone, conditions, size] of [
+  ['Chrome', {}, 180],
+  ['Bluefy on an iPhone, which cuts packets off after 182 bytes', { bluefy: true, most: 182 }, 180],
+  ['a phone that passes on 20 bytes', { most: 20 }, PIECE],
+]) {
+  test(`in ${phone}, the printer is found and gets a whole job in packets of ${size} bytes`, async () => {
+    const { bluetooth, written } = standIn(conditions);
     const rows = Uint8Array.from({ length: 10 * 72 }, (_, at) => at * 7);
     const printer = printerLink(() => {});
     const connected = printer.connect();
     assert.equal(bluetooth.asked, 1, 'the list is asked for within the tap');
     await connected;
     assert.equal(printer.state, 'ready');
-    assert.equal(await printer.print(rows, { darkness: 12, copies: 2, between: 36, feed: 24, pace: 'steady' }, { stop: () => false, progress() {} }), true);
+    const { connectQuestions, questionsFilling, label, feed } = messagesForConnection();
+    assert.deepEqual(written, [...connectQuestions(true).map(([, message]) => [...message]), ...cut(questionsFilling(180), 180)]);
 
-    const { connectQuestions, label, feed } = messagesForConnection();
-    const job = [...connectQuestions(true), ...label(rows, 12), ...feed(36), ...label(rows, 12), ...feed(24)];
-    assert.deepEqual(written, job.flatMap(([, bytes]) => Array.from({ length: Math.ceil(bytes.length / PIECE) }, (_, at) => [...bytes.slice(at * PIECE, (at + 1) * PIECE)])));
+    const job = { darkness: 12, copies: 2, between: 36, feed: 24 };
+    const watch = { stop: () => false, progress() {} };
+    written.length = 0;
+    assert.equal(await printer.print(rows, { ...job, pace: 'steady' }, watch), true);
+    assert.deepEqual(written, [[...label(rows, 12)], feed(36), [...label(rows, 12)], feed(24)].flatMap((parts) => cut(parts, size)));
+
+    written.length = 0;
+    assert.equal(await printer.print(rows, { ...job, copies: 1, pace: 'careful' }, watch), true);
+    assert.deepEqual(written, [[...label(rows, 12)], feed(24)].flatMap((parts) => cut(parts, PIECE)));
   });
 }
 
