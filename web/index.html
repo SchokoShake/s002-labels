@@ -375,13 +375,15 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
     <p>The printer cannot measure its paper. The roll gives a first position; one that you have set below stays. The strip shows where the middle really is.</p>
   </div>
   <button class="btn" id="strip">Print calibration strip</button>
-  <div class="pair">Move the print sideways
+  <div class="pair">Number at the fold
     <div class="count" data-count="shift"><button data-step="-1" aria-label="To the left">−</button><output></output><button data-step="1" aria-label="To the right">+</button></div>
-    <p>Fold the strip in half lengthwise. With the fold on 0 the print is in the middle; otherwise add the number at the fold.</p>
+    <p>Fold the strip in half lengthwise and set the number at the fold here. With the fold on 0 there is nothing to do.</p>
+    <p>Print moved sideways: <output data-now="shift"></output></p>
   </div>
-  <div class="pair">Paper after a label
+  <div class="pair">Number at the tear-off edge
     <div class="count" data-count="feed"><button data-step="-1" aria-label="Less">−</button><output></output><button data-step="1" aria-label="More">+</button></div>
-    <p>Every label is printed with this. On the strip an arrow marks it: with the arrow at the tear-off edge it is right; otherwise set the number of the line at the edge. That number is the same on every strip, only the arrow moves.</p>
+    <p>Tear the strip off and set the number at its lower edge here. With the edge on 0 there is nothing to do. Numbers at the upper edge are left from the strip before.</p>
+    <p>Paper after a label: <output data-now="feed"></output></p>
   </div>
 
   <h3>Sending</h3>
@@ -428,12 +430,12 @@ import { BORDERS } from './borders.js?v=4';
 import { DESIGNS, GROUPS } from './designs.js?v=6';
 import { FILE_ENDING, pack, unpack } from './file.js?v=4';
 import { changeOf, historyIn } from './history.js?v=2';
-import GERMAN from './languages/de.js?v=4';
+import GERMAN from './languages/de.js?v=5';
 import { turned } from './mono.js?v=2';
 import { takeRoll } from './paper.js';
 import { printerLink } from './printer.js?v=5';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
-import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=11';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=12';
 import { DOTS, packRows } from './s002.js';
 import { language, later, named, say, speak } from './say.js';
 import { PAGE_ENDING, fitsLink, fromLink, toLink, toPage } from './share.js?v=2';
@@ -499,6 +501,8 @@ function toast(words, undo, gone) {
 }
 
 const settings = { darkness: 12, shift: 0, feed: 200, pace: 'steady', snap: true, ...saved('s002.settings', {}) };
+/** What the last calibration strip was printed with: the numbers read off it count from there. */
+settings.strip ??= { shift: settings.shift, feed: settings.feed };
 /** The languages of the page; English is the one its texts are written in, see say.js. */
 const LANGUAGES = { en: { name: 'English' }, de: GERMAN };
 const first = [settings.language, navigator.language.split('-')[0], 'en'].find((code) => Object.hasOwn(LANGUAGES, code));
@@ -613,6 +617,7 @@ function fill() {
   }
   if (item.type === 'qr') tellQr(item);
   for (const output of document.querySelectorAll('[data-count] output')) output.textContent = COUNTS[output.parentElement.dataset.count].show();
+  for (const output of document.querySelectorAll('[data-now]')) output.textContent = COUNTS[output.dataset.now].now();
   $('times').textContent = `${copies}×`;
 }
 
@@ -751,11 +756,22 @@ function resize(change) {
 }
 
 const halfMillimetre = (dots, by) => (by > 0 ? Math.floor(dots / 6) + 1 : Math.ceil(dots / 6) - 1) * 6;
+const signed = (dots) => `${dots > 0 ? '+' : dots < 0 ? '−' : ''}${mm(Math.abs(dots))}`;
+/** A setting between `least` and `most`, set by the number read off the last calibration strip; `now` words the setting itself. */
+const reading = (name, least, most, now) => ({
+  get: () => settings[name] - settings.strip[name],
+  set: (value) => { settings[name] = settings.strip[name] + value; },
+  next: halfMillimetre,
+  get least() { return least - settings.strip[name]; },
+  get most() { return most - settings.strip[name]; },
+  show: () => signed(settings[name] - settings.strip[name]),
+  now: () => now(settings[name]),
+});
 const COUNTS = {
   length: { get: () => label.length, set: (value) => resize(() => { label.length = value; }), next: (value, by) => value + by, least: 10, most: 200 },
   copies: { get: () => copies, set: (value) => { copies = value; }, next: (value, by) => value + by, least: 1, most: 20, show: () => copies },
-  shift: { get: () => settings.shift, set: (value) => { settings.shift = value; }, next: halfMillimetre, least: -5 * MM, most: 5 * MM, show: () => `${settings.shift > 0 ? '+' : settings.shift < 0 ? '−' : ''}${mm(Math.abs(settings.shift))}` },
-  feed: { get: () => settings.feed, set: (value) => { settings.feed = value; }, next: halfMillimetre, least: 2 * MM, most: 40 * MM, show: () => mm(settings.feed) },
+  shift: reading('shift', -5 * MM, 5 * MM, signed),
+  feed: reading('feed', 2 * MM, 40 * MM, mm),
 };
 
 /** Paints, and lengthens a label across the roll that a text has outgrown; one along the roll cannot grow that way. */
@@ -950,7 +966,9 @@ document.addEventListener('click', ({ target }) => {
   const step = target.closest('[data-step]');
   if (!step) return;
   const count = COUNTS[step.closest('[data-count]').dataset.count];
-  count.set(clamp(count.next(count.get(), Number(step.dataset.step)), count.least, count.most));
+  const wanted = count.next(count.get(), Number(step.dataset.step));
+  count.set(clamp(wanted, count.least, count.most));
+  if (count.now && (wanted < count.least || wanted > count.most)) toast(say('It goes no further than {value}. Check that you read the number at the right place.', { value: count.now() }));
   keep('s002.settings', JSON.stringify(settings));
   fill();
   place();
@@ -1487,7 +1505,11 @@ $('connect').onclick = () => (printer.state === 'off' ? ready().catch(failed) : 
 $('feed').onclick = () => ready().then(() => printer.feed(settings.feed)).catch(failed);
 $('strip').onclick = async () => {
   $('settings').close();
-  if (!await print(calibrationStrip(STRIP_FEED, settings.feed, { position: COUNTS.shift.show(), feed: COUNTS.feed.show() }), { shift: settings.shift, feed: STRIP_FEED, times: 1 })) return;
+  const { shift, feed } = settings;
+  if (!await print(calibrationStrip(STRIP_FEED, feed), { shift, feed: STRIP_FEED, times: 1 })) return;
+  settings.strip = { shift, feed };
+  keep('s002.settings', JSON.stringify(settings));
+  fill();
   $('settings').showModal();
   $('strip').scrollIntoView();
 };
@@ -1507,6 +1529,7 @@ for (const sheet of document.querySelectorAll('dialog')) {
     if (target.type !== 'radio') return;
     if (target.name === 'paper') {
       takeRoll(settings, Number(target.value));
+      settings.strip.shift = settings.shift;
       fill();
       place();
     } else settings[target.name] = target.name === 'darkness' ? Number(target.value) : target.value;
