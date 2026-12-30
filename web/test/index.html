@@ -61,7 +61,7 @@ strong.bad, .checks .bad::before { color: var(--bad); }
 <body>
 <main>
   <h1>S002 printer test</h1>
-  <p>The third experiment with the ORGSTA S002 mini sticker printer. The first one printed nothing. In the second the printer did not send a single message, so nothing that test tried counts. Two things differed from the first: the page listened another way, and the printer was charging. This page listens the first test's way again, and step 1 says whether the printer talks. Whatever happens, the log at the bottom has it: copy it and send it back.</p>
+  <p>This page finds out why the ORGSTA S002 mini sticker printer does not print, with steps 1 to 5, or does not print well: for that do step 1, then the <a href="#quality">four test prints</a>. Whatever happens, the log at the bottom has it: copy it and send it back.</p>
   <ul class="checks" id="checks"></ul>
   <p>Use Chrome on Android or on a computer. On an iPhone, Safari cannot use Bluetooth from a web page: install the free <strong>Bluefy</strong> browser and open this address in it. Chrome on Linux needs “Experimental Web Platform features” switched on at <code>chrome://flags</code> first.</p>
 
@@ -127,6 +127,25 @@ strong.bad, .checks .bad::before { color: var(--bad); }
     <p>Then copy the log.</p>
   </section>
 
+  <section id="quality">
+    <h2>Four test prints: slow, spotted, or lines missing</h2>
+    <p>Do step 1, then press A to D in turn. Each prints the same pattern with its letter on it, 2 cm long, and changes one thing.</p>
+    <p><button id="try-A">A</button> As the app sent labels until now, with a rest after every 20 bytes.</p>
+    <p><button id="try-B">B</button> As the app sends them now: the same 20 bytes, at a steady pace.</p>
+    <p><button id="try-C">C</button> Like B, in packets of 180 bytes, as the vendor's code sends over Low Energy. The page first asks, without paper, whether the printer takes them. The printer may switch itself off: nothing is broken, switch it on again and do step 1 once more.</p>
+    <p><button id="try-D">D</button> Like B, with the motor at speed setting 50 instead of 85.</p>
+    <p class="result" id="quality-result" role="status"></p>
+    <p>What to look for:</p>
+    <ul>
+      <li><strong>The seconds above, for A and B:</strong> B should need less than half of A's time. If it does not, the Bluetooth connection is the brake, and C shows whether larger packets help.</li>
+      <li><strong>White hairlines across the black block,</strong> but all 20 thin lines are there and the slanting lines run on straight: no data was lost, the paper stopped and started because data came too slowly. B must then be better than A.</li>
+      <li><strong>Fewer than 20 thin lines, or a slanting line that jumps sideways:</strong> rows were lost on the way to the printer.</li>
+      <li><strong>Spots that look the same on all four:</strong> it is not the sending but the print head, the paper or the battery. A print from Snap &amp; Tag on the same roll must then show them too.</li>
+      <li><strong>All four clean, but a label is spotted:</strong> it is the label. A picture set to “Photo” prints its greys as dots; “Solid” does not.</li>
+    </ul>
+    <p>Then copy the log, which has the time each print took, and send it with a photo of the four strips.</p>
+  </section>
+
   <section>
     <h2>If the printer does not print from this page</h2>
     <p>Two recordings settle what this page cannot find out. Send both along with the log.</p>
@@ -173,7 +192,8 @@ strong.bad, .checks .bad::before { color: var(--bad); }
 
 <script type="module">
 import { answerOf, fullId } from '../bluetooth.js';
-import { describe, describeFlowControl, hex, isHeartbeat, messagesForConnection, splitMessages } from '../s002.js';
+import { PACES, PIECE, pacedSender } from '../pacing.js?v=3';
+import { DOTS, describe, describeFlowControl, hex, isHeartbeat, messagesForConnection, packRows, splitMessages, statusOf } from '../s002.js?v=2';
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
 // A web page sees only the services it names. The vendor's code knows FF00, FFF0 and FFFF; the two ranges are where
@@ -185,12 +205,15 @@ const ASKED_SERVICES = [
 const ABILITIES = [
   'broadcast', 'read', 'writeWithoutResponse', 'write', 'notify', 'indicate', 'authenticatedSignedWrites', 'reliableWrite', 'writableAuxiliaries',
 ];
-// The vendor's code first asks the phone for larger packets, which a web page cannot. 20 bytes fit the smallest
-// packet; a longer confirmed write would go out as a long write, which simple Bluetooth chips may not pass on.
-const PIECE = 20;
 const WAYS = {
-  quiet: { put: 'writeValueWithoutResponse', gap: 10, words: 'without confirmations' },
-  confirmed: { put: 'writeValueWithResponse', gap: 0, words: 'with each piece confirmed' },
+  quiet: { put: 'writeValueWithoutResponse', pace: PACES.careful, words: 'without confirmations' },
+  confirmed: { put: 'writeValueWithResponse', pace: { time: () => 0, late: 0 }, words: 'with each piece confirmed' },
+};
+const TRIES = {
+  A: { pace: PACES.careful },
+  B: { pace: PACES.steady },
+  C: { pace: PACES.steady, size: 180 },
+  D: { pace: PACES.steady, speed: 50 },
 };
 const TALK_WAIT = 8000;
 
@@ -206,8 +229,11 @@ let link = null;
 let messages = null;
 let unfinished = new Uint8Array(0);
 let answered = null;
-let allowance = null;
+/** One per way of writing. FF03 allows packets written without confirmation; the confirmed ones wait for their confirmation. */
+let senders = null;
 let lastStatus = null;
+/** While a step runs no other may start: what two of them write would mix on the way to the printer. */
+let busy = false;
 
 function log(line) {
   const now = new Date();
@@ -222,10 +248,11 @@ function show(step, kind, line) {
 }
 
 function refresh() {
-  $('find').disabled = !('bluetooth' in navigator);
-  $('serial').disabled = !('serial' in navigator);
-  for (const id of ['ask', 'feed', 'print', 'disconnect']) $(id).disabled = !link;
-  $('how').disabled = !link?.lowEnergy;
+  $('find').disabled = busy || !('bluetooth' in navigator);
+  $('serial').disabled = busy || !('serial' in navigator);
+  $('disconnect').disabled = !link;
+  for (const id of ['ask', 'feed', 'print']) $(id).disabled = busy || !link;
+  for (const id of ['how', ...Object.keys(TRIES).map((letter) => `try-${letter}`)]) $(id).disabled = busy || !link?.lowEnergy;
   for (const note of document.querySelectorAll('.via')) {
     note.textContent = link ? `goes over ${link.over}` : 'connect first: step 1 or plan B';
   }
@@ -237,7 +264,6 @@ function setLink(next) {
   messages = next && messagesForConnection();
   if (!next) {
     unfinished = new Uint8Array(0);
-    allowance = null;
     lastStatus = null;
   }
   refresh();
@@ -252,7 +278,7 @@ async function disconnect() {
 function received(from, bytes) {
   if (from === 'FF03') {
     log(`RX FF03: ${hex(bytes)} = ${describeFlowControl(bytes)}`);
-    if (bytes[0] === 1) allowance = (allowance ?? 0) + bytes[1];
+    if (bytes[0] === 1) senders.quiet.grant(bytes[1]);
     return;
   }
   log(`RX ${from}: ${hex(bytes)}`);
@@ -262,23 +288,18 @@ function received(from, bytes) {
   for (const message of found) {
     const words = describe(message);
     log(`   = ${words}`);
-    if (isHeartbeat(message)) lastStatus = { words, at: performance.now() };
+    if (isHeartbeat(message)) lastStatus = { words, at: performance.now(), stops: statusOf(message).stops };
     else answered?.(message);
   }
 }
 
-/** Uses up one of the packets FF03 allows. A write without confirmation waits for one first, at most a second. */
-async function useAllowance(wait) {
-  for (let waited = 0; wait && allowance <= 0 && waited < 1000; waited += 10) await pause(10);
-  if (wait && allowance <= 0) log('   FF03 allowed no packet for a second, writing anyway');
-  if (allowance > 0) allowance--;
-}
+const glued = (parts) => Uint8Array.from(parts.flatMap(([, bytes]) => [...bytes]));
 
-async function send(parts) {
+async function send(parts, how) {
   for (const [name, bytes] of parts) log(`TX ${name}: ${hex(bytes)}`);
   const started = performance.now();
-  const how = await link.send(Uint8Array.from(parts.flatMap(([, bytes]) => [...bytes])));
-  log(`   written ${how}, done after ${Math.round(performance.now() - started)} ms`);
+  const written = await link.send([glued(parts)], how);
+  log(`   written ${written}, done after ${Math.round(performance.now() - started)} ms`);
 }
 
 function disconnected() {
@@ -289,6 +310,12 @@ function disconnected() {
 async function findPrinter() {
   await disconnect();
   const everything = $('everything').checked;
+  let commands = null;
+  senders = Object.fromEntries(Object.entries(WAYS).map(([way, { put }]) => [way, pacedSender({
+    write: (piece) => (commands[put] ?? commands.writeValue).call(commands, piece),
+    pause,
+    held: () => lastStatus?.stops.join(', ') || null,
+  })]));
   log(everything ? 'Looking for every Bluetooth device nearby' : 'Looking for a device whose name starts with S002');
   const device = await navigator.bluetooth.requestDevice({
     ...(everything ? { acceptAllDevices: true } : { filters: [{ namePrefix: 'S002' }] }),
@@ -348,20 +375,18 @@ async function findPrinter() {
       : 'This device offers none of the services this page asks for. Copy the log.');
     return;
   }
-  const commands = printer.FF02;
+  commands = printer.FF02;
   if (only01) await listen('FF01', printer.FF01);
   setLink({
     over: 'Bluetooth Low Energy, FF02',
     lowEnergy: true,
-    async send(bytes) {
-      const way = WAYS[$('how').value];
-      let writes = 0;
-      for (let at = 0; at < bytes.length; at += PIECE, writes++) {
-        if (allowance !== null) await useAllowance(way.gap > 0);
-        await (commands[way.put] ?? commands.writeValue).call(commands, bytes.slice(at, at + PIECE));
-        await pause(way.gap);
-      }
-      return `in ${writes} write${writes === 1 ? '' : 's'} of at most ${PIECE} bytes, ${way.words}`;
+    async send(all, { way = $('how').value, pace = WAYS[way].pace, size = PIECE } = {}) {
+      const { counts } = senders[way];
+      const before = { ...counts };
+      await senders[way].send(all, { pace, size });
+      const since = (count) => Math.round(counts[count] - before[count]);
+      return `in ${since('pieces')} write${since('pieces') === 1 ? '' : 's'} of at most ${size} bytes, ${WAYS[way].words}, `
+        + `${since('waited')} ms waited for FF03, ${since('unallowed')} written without its allowance`;
     },
     close: () => device.gatt.disconnect(),
   });
@@ -379,7 +404,7 @@ async function findPrinter() {
   }
   if (!link) throw new Error('the connection closed while the page was waiting for the printer');
 
-  const chip = allowance === null ? '' : ' Only its Bluetooth chip spoke, on FF03.';
+  const chip = !senders.quiet.counts.granted ? '' : ' Only its Bluetooth chip spoke, on FF03.';
   if (lastStatus && only01) show('find', 'good', `"${device.name}" talks while this page listens on FF01 only: ${lastStatus.words}. So the way of listening did not cause the second test's silence.`);
   else if (lastStatus) show('find', 'good', `"${device.name}" is connected and talks: ${lastStatus.words}. Go on with step 2.`);
   else if (only01) show('find', 'bad', `Connected, but the printer sent no status within ${TALK_WAIT / 1000} seconds.${chip} If it talked a moment ago with the box unticked, listening on FF01 only is what silences it. Copy the log.`);
@@ -399,8 +424,8 @@ async function openSerial() {
   const reader = port.readable.getReader();
   const mine = {
     over: 'Bluetooth serial',
-    async send(bytes) {
-      await writer.write(bytes);
+    async send(all) {
+      for (const bytes of all) await writer.write(bytes);
       return 'to the serial port in one piece';
     },
     async close() {
@@ -428,21 +453,25 @@ async function openSerial() {
   show('serial', 'good', 'Serial port open. Go on with step 2.');
 }
 
-/** Asks the vendor app's connect questions once and returns the printer's answers in words. */
-async function answersToQuestions() {
+/** Returns, in words, what the printer answers until two seconds after the questions were asked. */
+async function answersTo(ask) {
   const answers = [];
   answered = (message) => answers.push(describe(message));
   try {
-    for (const question of messages.connectQuestions(link.lowEnergy)) {
-      await send([question]);
-      await pause(100);
-    }
+    await ask();
     await pause(2000);
   } finally {
     answered = null;
   }
   return answers;
 }
+
+const answersToQuestions = () => answersTo(async () => {
+  for (const question of messages.connectQuestions(link.lowEnergy)) {
+    await send([question]);
+    await pause(100);
+  }
+});
 
 async function askQuestions() {
   const heard = (answers, written) => show('ask', 'good',
@@ -475,10 +504,64 @@ async function printBar() {
   show('print', '', 'Sent. Look at the paper and compare it with “Good” above.');
 }
 
-const steps = [['find', findPrinter], ['serial', openSerial], ['ask', askQuestions], ['feed', feedPaper], ['print', printBar]];
-for (const [step, action] of steps) {
-  $(step).addEventListener('click', async () => {
-    for (const [id] of steps) $(id).disabled = true;
+/**
+ * What every test print shows: a black block, which must be even; 20 lines one dot thin, to be counted; and slanting
+ * lines, on which one lost message, four rows, makes a jump of a millimetre.
+ */
+function pattern(letter) {
+  const height = 240;
+  const pen = new OffscreenCanvas(DOTS, height).getContext('2d');
+  pen.fillRect(0, 0, 192, height);
+  for (let line = 0; line < 20; line++) pen.fillRect(216, 6 + line * 12, line % 5 === 4 ? 168 : 132, 1);
+  pen.lineWidth = 4;
+  pen.beginPath();
+  for (let top = 0; top < height; top += 60) {
+    pen.moveTo(402, top);
+    pen.lineTo(574, top + 60);
+  }
+  pen.stroke();
+  pen.globalCompositeOperation = 'destination-out';
+  pen.font = '700 130px system-ui, sans-serif';
+  pen.textAlign = 'center';
+  pen.fillText(letter, 96, 166);
+  const { data } = pen.getImageData(0, 0, DOTS, height);
+  return Uint8Array.from({ length: DOTS * height }, (_, at) => (data[at * 4 + 3] >= 128 ? 1 : 0));
+}
+
+/** The first way of writing in which the printer answers questions that fill one write of `size` bytes. */
+async function wayFor(size) {
+  for (const way of Object.keys(WAYS)) {
+    log(`Does the printer take ${size} bytes in one write, ${WAYS[way].words}?`);
+    const answers = await answersTo(() => send(messages.questionsFilling(size), { way, size }));
+    log(`   ${answers.length} answers to ${size / 10} questions`);
+    if (answers.some((answer) => answer.startsWith('serial number'))) return way;
+  }
+  return null;
+}
+
+async function printPattern(letter) {
+  const { pace, size = PIECE, speed } = TRIES[letter];
+  show('quality', '', `Sending ${letter} …`);
+  const way = size === PIECE ? 'quiet' : await wayFor(size);
+  if (!way) {
+    show('quality', 'bad', `${letter} was not printed: the printer does not take packets of ${size} bytes from this browser. That is a result too. Go on with the next one.`);
+    return;
+  }
+  const job = [...messages.label(packRows(pattern(letter), DOTS), 12, speed), ...messages.feed()].map(([, bytes]) => bytes);
+  const started = performance.now();
+  const written = await link.send(job, { way, pace, size });
+  const seconds = (performance.now() - started) / 1000;
+  show('quality', '', `${letter} was sent in ${seconds.toFixed(1)} s, ${(20 / seconds).toFixed(1)} mm of label a second: ${job.reduce((sum, bytes) => sum + bytes.length, 0)} bytes ${written}.`);
+}
+
+const steps = [
+  ['find', findPrinter], ['serial', openSerial], ['ask', askQuestions], ['feed', feedPaper], ['print', printBar],
+  ...Object.keys(TRIES).map((letter) => [`try-${letter}`, () => printPattern(letter), 'quality']),
+];
+for (const [button, action, step = button] of steps) {
+  $(button).addEventListener('click', async () => {
+    busy = true;
+    refresh();
     show(step, '', '');
     try {
       await action();
@@ -488,6 +571,7 @@ for (const [step, action] of steps) {
         ? `The connection closed during this step (${answerOf(error)}). If the printer switched itself off, switch it back on, then connect again.`
         : answerOf(error));
     }
+    busy = false;
     refresh();
   });
 }

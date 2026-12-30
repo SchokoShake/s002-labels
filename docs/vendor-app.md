@@ -16,6 +16,16 @@ Every message ends in `00 00 00 00 9b`; `ss` is the running counter. There is no
 
 The picture is 576 dots per row. The app's page is 554 dots wide; the library puts it at the left end of the row and moves it by the app's shift (−0.5 mm on 57 mm paper: 6 dots to the right), so a full-width row from the app is `03 ff … ff 00 00`. The test bar fills all 576 dots instead.
 
+## Paper width
+
+The S002 does not report the width or kind of its paper, so nothing can be read to centre a label:
+
+- The status (last section) has no field for it. Its one flag about paper beside "paper out", "valid paper", is not set in the status of the real S002, which prints all the same.
+- The library has a paper question (`getPaperTypeCommand`, command `72`) for models that read a tag on the roll. The app does not ask it of the S002.
+- The app's own table has one paper for the S002, 57 mm. The manual has the user set the paper guide by hand: "0" for rolls up to 53 mm, "Max" for wider ones, 57 mm at most.
+
+What the app does have is a shift per paper. Its 554-dot page begins at dot 6 on 57 mm paper (−0.5 mm) and at dot 15 on 53 mm (−1.25 mm, in the code but not offered for the S002), which puts its middle at dot 283 or 292 of 576. The designer moves a label by −5 or +4 dots to the same middle when the user picks the roll. Whether that is the middle of the paper only a print shows: the calibration strip.
+
 ## Serial without pairing, and why a web page cannot do it
 
 The app never pairs: its printer code calls neither `createBond` nor `getBondedDevices`. The insecure serial socket of step 1 needs no pairing, only the address, which the Low Energy scan gives.
@@ -35,7 +45,7 @@ The job bytes the page sent were the library's bytes, apart from the counter. Th
 The same app drives another model (Q2) over Low Energy, with code that is not specific to that model (`YKBleManager`, `YkBleDataSplitManager`). The whole app knows three Low Energy services: FF00 (write FF02, notify FF01), FFF0 (write FFF5, notify FFF6) and FFFF (Wi-Fi setup of other models). FF03 and FF10 appear nowhere in it. It differs from the page's first test in four ways:
 
 - It listens on FF01 only, never on FF03.
-- After that it asks Android for packets of 512 bytes (`requestMtu`; 240, 180, 23 if refused) and cuts its writes into pieces of what it got, minus 3. A web page cannot ask for a packet size, and Chrome on Android is reported to stay at the smallest, 20 usable bytes. A confirmed write longer than the packet, like the first test's 180 bytes, then travels as a "long write" in several steps, which simple Bluetooth chips may not pass on. So the page writes 20-byte pieces in both of its ways.
+- After that it asks Android for packets of 512 bytes (`requestMtu`; 240, 180, 23 if refused) and cuts its writes into pieces of what it got, minus 3. A web page cannot do that. Chrome on Android asks for 517 bytes by itself when it connects (`ChromeBluetoothDevice.java`), but no browser tells the page what it got: a longer write without confirmation is cut off silently, and a longer confirmed one travels as a "long write" in several steps, which simple Bluetooth chips may not pass on. So the pages write 20-byte pieces, which fit every packet.
 - It writes with `BluetoothGatt.writeCharacteristic` and the characteristic's default write type. Android's default for a characteristic that allows it, as FF02 does, is to write without waiting for a confirmation. The next piece goes when Android reports the last one written.
 - The first thing it writes is the flow-control token question `64 80 ss 01 00 01 00 00 00 00 9b`. For the Q2 it asks again before each job and sends the job only after the printer's answer.
 
@@ -54,9 +64,26 @@ The third test printed: the bar came out, and the feed moved paper. The page lis
 
 ## How the designer sends a label
 
-A label is hundreds of rows where the test bar was four, and the published notes on the sibling printer say it switches off when data comes too fast. So `web/pacing.js` writes one 20-byte piece per packet the chip allows on FF03, pauses 10 ms after each piece as the test page did, and waits when the allowance is used up. After a second without allowance it writes anyway, unless the status names what stops a job (cover open, battery low, too hot, paper out): then it waits for the printer. A message is never cut off: cancelling ends after the message on its way and feeds.
+`web/pacing.js` writes one 20-byte piece per packet the chip allows on FF03 and waits when the allowance is used up. After six seconds without allowance it writes anyway, unless the status names what stops a job (cover open, battery low, too hot, paper out): then it waits for the printer. Six, because the status comes only every five; what is written into a full chip is lost. A message is never cut off: cancelling ends after the message on its way and feeds. `01 nn` is taken to add to the allowance, as ThermaLabel's driver for the sibling printer does.
 
-Not seen on the printer yet: a job longer than the bar, and whether `01 nn` adds to the allowance or replaces it. The page adds, as ThermaLabel's driver for the sibling printer does. The pause can be shortened in the designer's printer settings.
+On top of that a job keeps a pace, chosen in the designer's printer settings:
+
+| | Rate | A 40 mm label (36 kB, 1830 pieces) |
+|---|---|---|
+| Careful: 10 ms of rest after every piece, as the third test wrote | under 2 kB/s | at least 18 s |
+| Steady, the default: a schedule that a late piece catches up with, by 25 ms at most | up to 6 kB/s | at least 6 s |
+
+6 kB/s comes from ThermaLabel's measurements on the sibling TP6-S with the same 20-byte pieces and the same allowance (its `docs/TRANSFER_NOTES.md`): a 27 kB label took 9 s at 3 kB/s, 6.6 s at 6 kB/s and 6.3 s at 10 kB/s, so the chip hands on little more than 4 kB/s. Without any pace the printer switched itself off, and so it did with unconfirmed pieces of 40 and 100 bytes.
+
+## The first whole labels
+
+Printed with the careful pace, whole labels came out slowly, with slightly spotted black and with single lines missing (the owner, 2026-12-30). The bytes are not the reason: for a whole label they equal the library's (`test/messages.test.mjs`), speed 85 and darkness 12 included. The difference is the delivery. The app hands the whole job to a serial connection in one write; the page brought the head a third of a millimetre of label every 150 ms or more. Three explanations, none proven yet:
+
+1. **The paper stops and starts** because the data comes too slowly, and each start leaves a thin white line or uneven black. Wrong if a print sent in half the time has as many of them.
+2. **Rows are lost** on the way. A lost message shortens the print by four rows, and slanting lines jump there. In the page this could happen only when it wrote without allowance, then after one second. Wrong if all lines of the test pattern are there and its slants run straight.
+3. **The picture itself.** Ruled out for lines and areas: the rows sent equal the preview dot for dot, and lines keep their thickness at every position. Pictures in the "Photo" way are made of dots on purpose.
+
+The test page prints one pattern in four ways, A to D, to tell these apart.
 
 ## Messages from the printer
 

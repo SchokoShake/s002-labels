@@ -41,14 +41,19 @@ export function messagesForConnection() {
       ['firmware version question', message(VERSION)],
       ['serial number question', message(SERIAL)],
     ],
+    /** Connect questions that fill one write of `size` bytes. The last asks for the serial number: its answer shows that the write arrived whole. */
+    questionsFilling: (size) => Array.from({ length: size / 10 }, (_, at) => (at < size / 10 - 1
+      ? ['firmware version question', message(VERSION)]
+      : ['serial number question', message(SERIAL)])),
     feed: (dots) => [feed(dots)],
     /**
-     * One label as the vendor library builds a page, up to its feed: speed 85, darkness (the app's levels are 7, 12
-     * and 15), then the rows four to a message with the rest unpadded in the last one. `feed` ends the job, also one
-     * that was cancelled. Each message is built only when it is asked for, so a cancelled job leaves no hole in the counter.
+     * One label as the vendor library builds a page, up to its feed: speed (the app always sends 85), darkness (the
+     * app's levels are 7, 12 and 15), then the rows four to a message with the rest unpadded in the last one. `feed`
+     * ends the job, also one that was cancelled. Each message is built only when it is asked for, so a cancelled job
+     * leaves no hole in the counter.
      */
-    *label(rows, darkness) {
-      yield ['speed 85', message(SPEED, [85])];
+    *label(rows, darkness, speed = 85) {
+      yield [`speed ${speed}`, message(SPEED, [speed])];
       yield [`darkness ${darkness}`, message(DARKNESS, [darkness])];
       const step = ROW * ROWS_PER_MESSAGE;
       for (let at = 0; at < rows.length; at += step) yield [`rows from ${at / ROW}`, message(ROWS, rows.subarray(at, at + step))];

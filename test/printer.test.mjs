@@ -85,7 +85,7 @@ for (const [browser, bluefy] of [['Chrome', false], ['Bluefy', true]]) {
     assert.equal(bluetooth.asked, 1, 'the list is asked for within the tap');
     await connected;
     assert.equal(printer.state, 'ready');
-    assert.equal(await printer.print(rows, { darkness: 12, copies: 2, between: 36, feed: 24, gap: 0 }, { stop: () => false, progress() {} }), true);
+    assert.equal(await printer.print(rows, { darkness: 12, copies: 2, between: 36, feed: 24, pace: 'steady' }, { stop: () => false, progress() {} }), true);
 
     const { connectQuestions, label, feed } = messagesForConnection();
     const job = [...connectQuestions(true), ...label(rows, 12), ...feed(36), ...label(rows, 12), ...feed(24)];

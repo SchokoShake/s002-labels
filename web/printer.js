@@ -1,5 +1,5 @@
 import { answerOf, fullId } from './bluetooth.js';
-import { pacedSender } from './pacing.js?v=2';
+import { PACES, pacedSender } from './pacing.js?v=3';
 import { later, say } from './say.js';
 import { describe, describeFlowControl, hex, isHeartbeat, labelBytes, messagesForConnection, splitMessages, statusOf } from './s002.js';
 
@@ -173,7 +173,7 @@ export function printerLink(changed) {
      * `progress(share, reason)` gives the share sent, and why the printer holds the job while it does.
      * Answers whether everything was sent.
      */
-    async print(rows, { darkness, copies, between, feed, gap }, { stop, progress }) {
+    async print(rows, { darkness, copies, between, feed, pace }, { stop, progress }) {
       const { sender, messages } = link;
       const total = copies * labelBytes(rows);
       const before = { ...sender.counts };
@@ -184,7 +184,7 @@ export function printerLink(changed) {
       const tell = () => {
         const since = (count) => sender.counts[count] - before[count];
         note(`   ${sent} of ${total} bytes after ${((performance.now() - started) / 1000).toFixed(1)} s: ${since('pieces')} pieces written, `
-          + `${since('granted')} allowed, ${since('unallowed')} written without allowance, ${since('waited')} ms waited for allowance`);
+          + `${since('granted')} allowed, ${since('unallowed')} written without allowance, ${Math.round(since('waited'))} ms waited for allowance`);
       };
       const follow = (written, reason) => {
         sent = done + written;
@@ -194,14 +194,14 @@ export function printerLink(changed) {
         }
         progress(sent / total, reason);
       };
-      note(`Print: ${rows.length / 72} rows, ${copies} cop${copies === 1 ? 'y' : 'ies'}, darkness ${darkness}, feed ${feed} dots, ${gap} ms between pieces`);
+      note(`Print: ${rows.length / 72} rows, ${copies} cop${copies === 1 ? 'y' : 'ies'}, darkness ${darkness}, feed ${feed} dots, ${pace} pace`);
       busy = true;
       const awake = await navigator.wakeLock?.request('screen').catch(() => null);
       try {
         for (let copy = 0; copy < copies; copy++) {
-          const whole = await sender.send(named(messages.label(rows, darkness)), { gap, stop, progress: follow });
+          const whole = await sender.send(named(messages.label(rows, darkness)), { pace: PACES[pace], stop, progress: follow });
           if (!whole) note('Cancelled');
-          if (sent) await sender.send(named(messages.feed(whole && copy < copies - 1 ? between : feed)), { gap });
+          if (sent) await sender.send(named(messages.feed(whole && copy < copies - 1 ? between : feed)));
           if (!whole) return false;
           done += labelBytes(rows);
         }

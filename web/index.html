@@ -367,11 +367,18 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
   <div class="row"><button class="btn" id="connect"></button><button class="btn" id="feed">Feed paper</button></div>
 
   <h3>Fit the print to this printer</h3>
-  <p>Print the strip once. It shows the two numbers to set here.</p>
+  <div class="pair">Paper roll
+    <fieldset class="seg" aria-label="Width of the paper roll">
+      <label><input type="radio" name="paper" value="57"><span>57 mm</span></label>
+      <label><input type="radio" name="paper" value="53"><span>53 mm</span></label>
+    </fieldset>
+    <p>The printer cannot measure its paper. Pick the roll that is in it, and the print moves to where its middle should be.</p>
+  </div>
+  <p>Then print the strip. It shows whether the two numbers below are right.</p>
   <button class="btn" id="strip">Print calibration strip</button>
   <div class="pair">Move the print sideways
     <div class="count" data-count="shift"><button data-step="-1" aria-label="To the left">−</button><output></output><button data-step="1" aria-label="To the right">+</button></div>
-    <p>Fold the strip in half lengthwise. The number at the fold goes here.</p>
+    <p>Fold the strip in half lengthwise. With the fold on 0 the print is in the middle; otherwise add the number at the fold.</p>
   </div>
   <div class="pair">Paper after a label
     <div class="count" data-count="feed"><button data-step="-1" aria-label="Less">−</button><output></output><button data-step="1" aria-label="More">+</button></div>
@@ -380,11 +387,10 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
 
   <h3>Sending</h3>
   <fieldset class="seg" aria-label="How fast the label is sent">
-    <label><input type="radio" name="gap" value="10"><span>Careful</span></label>
-    <label><input type="radio" name="gap" value="5"><span>Faster</span></label>
-    <label><input type="radio" name="gap" value="0"><span>Fastest</span></label>
+    <label><input type="radio" name="pace" value="steady"><span>Steady</span></label>
+    <label><input type="radio" name="pace" value="careful"><span>Careful</span></label>
   </fieldset>
-  <p>Careful is how the first test printed. Go back to it if the printer stops in the middle of a label or switches itself off.</p>
+  <p>Careful is slower and can leave fine white lines. Use it if the printer stops in the middle of a label or switches itself off.</p>
 
   <h3>When something goes wrong</h3>
   <div class="row"><button class="btn" id="copy">Copy log</button><a class="btn" href="test/">Printer test page</a></div>
@@ -423,9 +429,9 @@ import { BORDERS } from './borders.js?v=4';
 import { DESIGNS, GROUPS } from './designs.js?v=6';
 import { FILE_ENDING, pack, unpack } from './file.js?v=4';
 import { changeOf, historyIn } from './history.js?v=2';
-import GERMAN from './languages/de.js';
+import GERMAN from './languages/de.js?v=2';
 import { turned } from './mono.js?v=2';
-import { printerLink } from './printer.js?v=3';
+import { printerLink } from './printer.js?v=4';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
 import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=9';
 import { DOTS, packRows } from './s002.js';
@@ -437,6 +443,11 @@ import { boundsOf, carry, setAngle, toNextStraight, toStraight, twist } from './
 const EDGE = 2 * MM;
 const BETWEEN_COPIES = 3 * MM;
 const STRIP_FEED = 2 * MM;
+/**
+ * By how many dots a label moves so that its middle lies where the vendor app has it on each roll: its page is 554 dots
+ * wide and begins 6 dots into the print head on 57 mm paper, 15 dots on 53 mm.
+ */
+const MIDDLES = { 57: -5, 53: 4 };
 const LEAST = { text: 18, picture: 24, design: 24, line: 24, qr: 72 };
 /** How far a finger travels, in screen pixels, while a dragged item rests on a line it lines up with. */
 const HOLD = 7;
@@ -492,7 +503,7 @@ function toast(words, undo, gone) {
   toast.timer = setTimeout(hide, undo ? 7000 : 4000);
 }
 
-const settings = { darkness: 12, shift: 0, feed: 200, gap: 10, snap: true, ...saved('s002.settings', {}) };
+const settings = { darkness: 12, shift: 0, feed: 200, pace: 'steady', snap: true, ...saved('s002.settings', {}) };
 /** The languages of the page; English is the one its texts are written in, see say.js. */
 const LANGUAGES = { en: { name: 'English' }, de: GERMAN };
 const first = [settings.language, navigator.language.split('-')[0], 'en'].find((code) => Object.hasOwn(LANGUAGES, code));
@@ -1235,7 +1246,7 @@ async function print(picture, { shift, feed, times }) {
   try {
     await ready();
     const started = performance.now();
-    const whole = await printer.print(packRows(picture.dots, DOTS, shift), { darkness: settings.darkness, copies: times, between: BETWEEN_COPIES, feed, gap: settings.gap }, {
+    const whole = await printer.print(packRows(picture.dots, DOTS, shift), { darkness: settings.darkness, copies: times, between: BETWEEN_COPIES, feed, pace: settings.pace }, {
       stop: () => job.stop,
       progress: (share, reason) => running(job.stop ? say('Stopping …') : reason ? say('The printer waits: {reason}', { reason }) : say('Printing {percent} %', { percent: Math.round(share * 100) }), share),
     });
@@ -1480,7 +1491,7 @@ $('connect').onclick = () => (printer.state === 'off' ? ready().catch(failed) : 
 $('feed').onclick = () => ready().then(() => printer.feed(settings.feed)).catch(failed);
 $('strip').onclick = () => {
   $('settings').close();
-  print(calibrationStrip(STRIP_FEED), { shift: 0, feed: STRIP_FEED, times: 1 });
+  print(calibrationStrip(STRIP_FEED), { shift: settings.shift, feed: STRIP_FEED, times: 1 });
 };
 $('copy').onclick = async () => {
   const log = [navigator.userAgent, `settings ${JSON.stringify(settings)}`, ...printer.log].join('\n');
@@ -1493,10 +1504,21 @@ $('copy').onclick = async () => {
   }
 };
 
+/** Each roll keeps the sideways position that was set for it. One that was measured before a roll was picked belongs to the first pick. */
+function takeRoll(width) {
+  const known = settings.paper ? settings.shifts[width] : settings.shift || undefined;
+  settings.shifts = { ...settings.shifts, ...(settings.paper && { [settings.paper]: settings.shift }) };
+  settings.shift = known ?? MIDDLES[width];
+  settings.paper = width;
+  fill();
+  place();
+}
+
 for (const sheet of document.querySelectorAll('dialog')) {
   sheet.addEventListener('input', ({ target }) => {
     if (target.type !== 'radio') return;
-    settings[target.name] = Number(target.value);
+    if (target.name === 'paper') takeRoll(Number(target.value));
+    else settings[target.name] = target.name === 'darkness' ? Number(target.value) : target.value;
     keep('s002.settings', JSON.stringify(settings));
   });
   sheet.addEventListener('click', ({ target }) => {

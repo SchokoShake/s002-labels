@@ -206,9 +206,9 @@ export function thumb(canvas, label, sources, redraw, tall) {
 }
 
 /**
- * The calibration strip, to be printed unmoved and with `feed` dots of paper after it. Across the top a scale in
- * millimetres from the middle of the print head: where the strip folds in half lengthwise lies the middle of the
- * paper. Below it lines numbered by how many millimetres the paper has moved since the head printed them, once the
+ * The calibration strip, to be printed where labels are and with `feed` dots of paper after it. Across the top a scale
+ * in millimetres from the middle of a label: where the strip folds in half lengthwise lies the middle of the paper.
+ * Below it lines numbered by how many millimetres the paper has moved since the head printed them, once the
  * strip is out: the line at the tear-off edge carries the feed that brings a label's end there.
  */
 export function calibrationStrip(feed) {
