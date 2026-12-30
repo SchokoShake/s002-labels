@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { describe, describeFlowControl, hex, isHeartbeat, labelBytes, messagesForConnection, packRows, statusOf } from '../web/s002.js';
 
@@ -55,6 +56,14 @@ test('a label of five rows goes out as the vendor library builds a page: four ro
   ]);
   assert.equal(labelBytes(rows), job.reduce((sum, [, message]) => sum + message.length, 0));
   assert.equal(hex(packRows(picture, 10, -1).subarray(0, 2)), '00 80', 'what is moved off the print head is cut off');
+});
+
+test('a whole label of 487 rows is, byte for byte, the page the vendor library builds from the same picture', () => {
+  const picture = Array.from({ length: 554 * 487 }, (_, at) => Number(((at % 554) ** 2 + 7 * Math.floor(at / 554)) % 5 < 2));
+  const messages = messagesForConnection();
+  const job = Buffer.concat([...messages.label(packRows(picture, 554, 6), 12), ...messages.feed()].map(([, message]) => message));
+  assert.equal(job.length, 36318);
+  assert.equal(createHash('sha256').update(job).digest('hex'), 'fc807a10ba232e60f6a6776c7d7700a4abb2439db62e280860a9bc1010d02922');
 });
 
 test('the status heartbeat of the first real S002 is read byte by byte, and is no answer', () => {

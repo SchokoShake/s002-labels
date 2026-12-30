@@ -6,7 +6,7 @@ It is online at **https://schokoshake.github.io/s002-labels/** and needs a brows
 
 It holds two pages: the **label designer** at the main address and the **printer test** under `/test/`. The message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
 
-Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, sends its status every five seconds in the known format, and in the third test printed the test bar and fed paper. That job was four rows long; a whole label from the designer has not been printed on the printer yet. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the pages have Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, what each test showed, and how the designer sends a label.
+Proven on a real S002 so far: it is found over Bluetooth Low Energy, offers service FF00 with FF01, FF02 and FF03, sends its status every five seconds in the known format, and in the third test printed the test bar and fed paper. Whole labels from the designer print too, but came out more slowly than from the vendor's app, slightly spotted and with single lines missing; they are sent faster since, and the four test prints on the test page are to show whether that was the cause. The vendor's Android app talks to the S002 over Bluetooth serial instead, without pairing, which a web page cannot do; Android's settings do not pair the S002, so from the phone the pages have Low Energy only. [docs/vendor-app.md](docs/vendor-app.md) has what the app sends, byte for byte, what each test showed, and how the designer sends a label.
 
 ## The label designer
 
@@ -30,18 +30,20 @@ A dragged item lines up with the label's middle and its margins. It is never pul
 
 The button with the globe at the top switches the designer between English and German, at any moment and without touching the label. It starts in German in a German browser and in English in any other, and remembers the choice on the device. What stands on a label is never translated. The printer test page and the printer's log are in English only.
 
-**Printer** at the top holds what belongs to the printer: the calibration strip and the two numbers read off it (sideways position, paper after a label), how fast a job is sent, and **Copy log**, which copies what the page sent and received.
+**Printer** at the top holds what belongs to the printer: the paper roll, the calibration strip and the two numbers it checks (sideways position, paper after a label), how a job is sent, and **Copy log**, which copies what the page sent and received. The printer cannot measure its paper, so the roll, 57 or 53 mm, is picked once; the print then moves to where the vendor's app has the middle of that roll, and each roll keeps its own sideways position.
 
 ## The printer test
 
 Open **https://schokoshake.github.io/s002-labels/test/**, or follow the link in the designer's printer settings.
 
-The page walks through four steps and says for each what a good result looks like and what to try if it fails:
+For a printer that does not print, the page walks through four steps and says for each what a good result looks like and what to try if it fails:
 
 1. Find the printer, list everything its Bluetooth services hold, and say whether the printer talks.
 2. Ask the questions the vendor app asks at connect, in both ways of writing, and report which way the printer answers.
 3. Feed paper only.
 4. Print the test bar.
+
+For one that prints badly it has four test prints, 2 cm each, of one pattern: as labels were sent until now (A), as they are sent now (B), in large packets (C) and at a lower motor speed (D). It says what to look for on the strips.
 
 The log at the bottom records every byte sent and received, with its meaning in words, and can be copied. Plan B on the same page does steps 2 to 4 over Bluetooth serial, for a computer whose Bluetooth settings pair the S002.
 
