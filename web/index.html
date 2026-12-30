@@ -381,7 +381,7 @@ dialog .pair p { grid-column: 1 / -1; font-weight: 400; font-size: .92rem; }
   </div>
   <div class="pair">Paper after a label
     <div class="count" data-count="feed"><button data-step="-1" aria-label="Less">−</button><output></output><button data-step="1" aria-label="More">+</button></div>
-    <p>The number on the line that sits at the tear-off edge goes here.</p>
+    <p>Every label is printed with this. On the strip an arrow marks it: with the arrow at the tear-off edge it is right; otherwise set the number of the line at the edge. That number is the same on every strip, only the arrow moves.</p>
   </div>
 
   <h3>Sending</h3>
@@ -428,12 +428,12 @@ import { BORDERS } from './borders.js?v=4';
 import { DESIGNS, GROUPS } from './designs.js?v=6';
 import { FILE_ENDING, pack, unpack } from './file.js?v=4';
 import { changeOf, historyIn } from './history.js?v=2';
-import GERMAN from './languages/de.js?v=3';
+import GERMAN from './languages/de.js?v=4';
 import { turned } from './mono.js?v=2';
 import { takeRoll } from './paper.js';
 import { printerLink } from './printer.js?v=5';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
-import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=10';
+import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=11';
 import { DOTS, packRows } from './s002.js';
 import { language, later, named, say, speak } from './say.js';
 import { PAGE_ENDING, fitsLink, fromLink, toLink, toPage } from './share.js?v=2';
@@ -1487,7 +1487,7 @@ $('connect').onclick = () => (printer.state === 'off' ? ready().catch(failed) : 
 $('feed').onclick = () => ready().then(() => printer.feed(settings.feed)).catch(failed);
 $('strip').onclick = async () => {
   $('settings').close();
-  if (!await print(calibrationStrip(STRIP_FEED, COUNTS.shift.show()), { shift: settings.shift, feed: STRIP_FEED, times: 1 })) return;
+  if (!await print(calibrationStrip(STRIP_FEED, settings.feed, { position: COUNTS.shift.show(), feed: COUNTS.feed.show() }), { shift: settings.shift, feed: STRIP_FEED, times: 1 })) return;
   $('settings').showModal();
   $('strip').scrollIntoView();
 };
