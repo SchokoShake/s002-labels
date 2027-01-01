@@ -54,18 +54,22 @@ The same app drives another model (Q2) over Low Energy, with code that is not sp
 - It writes with `BluetoothGatt.writeCharacteristic` and the characteristic's default write type. Android's default for a characteristic that allows it, as FF02 does, is to write without waiting for a confirmation. The next piece goes when Android reports the last one written.
 - The first thing it writes is the flow-control token question `64 80 ss 01 00 01 00 00 00 00 9b`. For the Q2 it asks again before each job and sends the job only after the printer's answer. The answer is a number of bytes; while less than a packet of it is left the app waits, without a limit, and a printer that never answered is sent the whole job at once (`YkBleDataSplitManager.sendCmdData`).
 
-## Compared with the second test from this page
+## Two FF00 services, and only one prints
 
-In the second test the printer sent nothing for 30 seconds: no status on FF01, no answer in any way of writing, and no `01 07` / `02 f0 00` on FF03 when the page began to listen there after six writes. A printer that sends nothing shows nothing about ways of writing, so that test settles none of them. Against the first test, in which the same printer sent its status every five seconds, two things differed:
+The S002 offers FF00 twice, before and after FF10, with the same three characteristics in each. Only one of them is connected to the printer. The other accepts subscriptions and writes without an error, and nothing ever answers or prints. What shows it:
 
-1. **The way of listening.** The first page switched notifications on for FF01 and FF03 while it listed the services, one right after the other. The second switched on FF01 alone, after the list, as the vendor's Android code does. The chip's own messages on FF03 came in the first test and never in the second, so the chip may open its data channel only for a client that listens on FF03 from the start. Reading cannot prove that: no code for this chip was found.
-2. **The printer was charging.** The app's code gives no hint that this matters: it stores the charging flag and never looks at it; only cover open, battery low, too hot and paper out stop a job. The manual has no rule against printing while charging. But it says the light blinks green while charging, so a printer that is switched off, or has switched itself off, looks the same on the cable as one that is on.
+1. **Android.** The first two tests from this page wrote to the FF00 that Chrome lists last. Nothing printed and no question was answered; the second test listened there only as well and heard nothing for 30 seconds. Since the third test the page has used the one listed first, and it prints.
+2. **iPad.** On Android, FF03 has a descriptor 2905 in the FF00 listed last and none in the other. In Bluefy 3.9.3 on an iPad, FF03 has it in both: whichever FF00 the page takes, Bluefy reaches the one that never prints. Questions and a whole label written to both on 2027-01-01 brought no answer and no print, as in the second test.
 
-The page therefore listens the first test's way again and says in step 1 whether the printer talks. Its box "Listen on FF01 only" repeats the second test's way on the same printer minutes later, which tells the two causes apart.
+Bluefy's source is closed. That it finds a characteristic by the ids of its service and itself, which are the same for both, is a guess that fits; WebBLE and polyble do so in their source. A page cannot change it.
+
+Both pages therefore listen and ask on each FF00 and write to the one that talks. Where none does, the designer sends no label.
+
+[Wand Browser](https://apps.apple.com/app/wand-browser/id6826445524) (free, iOS 18 or later) gives every service its own handle ([source](https://github.com/hito-dev/wand-browser)), so it keeps the two apart. It is made for the iPhone; whether it installs on an iPad was not tried. Both pages ran against its page script with a simulated printer; no label has been printed from it yet. The Safari extension [beacio](https://beacio.com), for iPhone and iPad, is closed and does not say what it does with two equal services.
 
 ## The third test from this page
 
-The third test printed: the bar came out, and the feed moved paper. The page listened on FF01 and FF03 from the start and wrote to FF02 without confirmations, in pieces of at most 20 bytes. The printer answered the firmware version (43.45) and serial number questions, sent its status every five seconds, showed "printing" in it during the job, and took speed 85 and darkness 12. Confirmed writes longer than a packet were accepted and silently ignored. On FF03 the chip sent `01 nn`, the packets it still takes, and `02 f0 00`, its packet size of 240.
+The third test printed: the bar came out, and the feed moved paper. The page listened on FF01 and FF03 from the start and wrote to FF02 without confirmations, in pieces of at most 20 bytes. The printer answered the firmware version (43.45) and serial number questions, sent its status every five seconds, showed "printing" in it during the job, and took speed 85 and darkness 12. On FF03 the chip sent `01 nn`, the packets it still takes, and `02 f0 00`, its packet size of 240.
 
 ## The four strips: why the first labels were spotted
 
@@ -91,19 +95,6 @@ So **the paper stopped and started because data came too slowly**. No rows were 
 - **Cancelling** ends after the message on its way and feeds.
 
 "Careful" in the printer settings sends as strip A did, for a printer that does not stand the large packets. What is proven is a strip of 2 cm; whole labels sent this way are only simulated.
-
-## An iPad that hears nothing
-
-On 2027-01-01 the test page found and connected the S002 from Bluefy 3.9.3 on an iPad, and then nothing arrived for eight seconds: no status on FF01, no `01 07` and `02 f0 00` on FF03. Nothing was written in that test, so it does not show whether the printer hears an iPad. Against Chrome on Android, the earliest differences are:
-
-1. FF00 is listed twice, before and after FF10. Whether the printer, iOS or Bluefy doubles it is open.
-2. Bluefy says after 3 to 10 ms that it listens. That is too soon for an answer from the printer, so it is no proof that the printer agreed.
-
-Three causes fit: the printer never learned that it is listened to, it was silent for its own reasons (as in the second test, on Android), or Bluefy did not pass its messages on. The empty 2902 descriptors rule out none of them: iOS gives an app a number there, not bytes. Other projects do receive notifications in Bluefy.
-
-On an iPhone or iPad the designer therefore listens again, then on the second FF00, and if it still hears nothing it prints without answers. FF03 then grants nothing, so the brake is a read of the 2902 descriptor after every 900 bytes: on the iPad such a read took 50 to 70 ms, so it seems to go to the printer's chip, and it should be answered after the packets before it. Without a brake iOS drops packets that are written faster than it sends them ([PR in react-native-ble-manager](https://github.com/innoveit/react-native-ble-manager/pull/1462)), and a page in Bluefy is not told ([a user's report](https://github.com/hito-dev/wand-browser/issues/7)). If the chip answers no read, the label goes out in 20-byte pieces with a rest after each. None of this has been tried on a real iPad.
-
-"Feed in every way" on the test page feeds 5, 10, 20 and 40 mm, one length for each FF00 and way of writing; the sum says which of them the printer heard.
 
 ## Messages from the printer
 

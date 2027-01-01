@@ -1,21 +1,18 @@
 import { answerOf, fullId } from './bluetooth.js';
-import { LARGE, PACES, PIECE, largestPacket, pacedSender } from './pacing.js?v=5';
+import { PACES, PIECE, largestPacket, pacedSender } from './pacing.js?v=5';
 import { later, say } from './say.js';
 import { describe, describeFlowControl, hex, isHeartbeat, labelBytes, messagesForConnection, splitMessages, statusOf } from './s002.js';
 
 const LOG_LINES = 4000;
 const PATIENCE = 10000;
 const CHOOSING = later('Choosing the printer');
-/** Five large packets: fewer than the seven the printer's chip takes at once. */
-const UNCHECKED = 5 * LARGE;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * The page's connection to one S002 over Bluetooth Low Energy, made the way the test page printed: service FF00,
- * listening on FF01 and FF03 before anything is written, writing to FF02 without confirmations through the paced
- * sender, in large packets where they get through. `state` is 'off', 'connecting', 'ready', 'silent' (connected,
- * but the printer sends nothing) or 'unheard' (the same on an iPhone or iPad, where it can be the browser that passes
- * nothing on, so the page prints all the same); `status` is the last heartbeat. `changed()` follows every change of either. `log` holds what the test page's log
+ * The page's connection to one S002 over Bluetooth Low Energy, made the way the test page printed: the service FF00
+ * that talks, listening on FF01 and FF03 before anything is written, writing to FF02 without confirmations through the
+ * paced sender, in large packets where they get through. `state` is 'off', 'connecting', 'ready' or 'silent' (connected,
+ * but the printer sends nothing); `status` is the last heartbeat. `changed()` follows every change of either. `log` holds what the test page's log
  * holds, with the packets of a job summed up once a second. The printer the user chose is kept while the page is
  * open, so connecting again needs no list; after a failed attempt the list comes back.
  */
@@ -26,6 +23,8 @@ export function printerLink(changed) {
   let unfinished = new Uint8Array(0);
   let heard = 0;
   let serials = 0;
+  /** Whether the FF00 in use has sent anything, be it only its chip's allowance on FF03. */
+  let talks = false;
   let busy = false;
   /** In English, as the whole log is, which is read by whoever looks into a failure. */
   let step = later('Starting');
@@ -59,6 +58,7 @@ export function printerLink(changed) {
   }
 
   function received(from, bytes) {
+    talks = true;
     if (from === 'FF03') {
       link?.sender.hear(bytes);
       if (!busy) note(`RX FF03: ${hex(bytes)} = ${describeFlowControl(bytes)}`);
@@ -66,7 +66,6 @@ export function printerLink(changed) {
     }
     const [found, rest] = splitMessages(Uint8Array.from([...unfinished, ...bytes]));
     unfinished = rest.length > 4096 ? new Uint8Array(0) : rest;
-    if (found.length && printer.state === 'unheard') set('ready');
     for (const message of found) {
       const words = describe(message);
       note(`RX FF01: ${hex(message)} = ${words}`);
@@ -92,6 +91,15 @@ export function printerLink(changed) {
     }
   }
 
+  /** What a step of connecting gives, or its failure once it has taken ten seconds. */
+  function soon(answer) {
+    let patience;
+    const tooLate = new Promise((_, reject) => {
+      patience = setTimeout(() => reject(new Error(say('{step} took too long. Switch the printer on and print again.', { step: say(step) }))), PATIENCE);
+    });
+    return Promise.race([answer, tooLate]).finally(() => clearTimeout(patience));
+  }
+
   /** Whether one write of `size` bytes reaches the printer whole: it is full of questions, and the printer answers the last. */
   async function arrives(size) {
     const before = serials;
@@ -106,85 +114,21 @@ export function printerLink(changed) {
     return serials > before;
   }
 
-  async function listen(held) {
-    for (const name of ['FF01', 'FF03']) {
-      if (!held[name]) continue;
-      held[name].addEventListener('characteristicvaluechanged', listeners[name]);
-      const asked = performance.now();
-      await held[name].startNotifications();
-      note(`Listening on ${name}, said the browser after ${Math.round(performance.now() - asked)} ms`);
-    }
-  }
-
-  async function ask(patience) {
+  /** Listens on one FF00 and asks there what the vendor app asks after connecting, until the printer has given its serial number. */
+  async function tryOut({ FF01, FF03 }) {
     const { sender, messages } = link;
+    talks = false;
+    for (const [name, channel] of Object.entries({ FF01, FF03 })) {
+      if (!channel) continue;
+      channel.addEventListener('characteristicvaluechanged', listeners[name]);
+      await soon(channel.startNotifications());
+    }
+    note(`Listening on FF01${FF03 ? ' and FF03' : '; the printer offers no FF03'}`);
     for (const question of messages.connectQuestions(true)) {
       await sender.send(named([question]));
       await pause(100);
     }
-    for (let waited = 0; link && !serials && waited < patience; waited += 100) await pause(100);
-  }
-
-  /** What `step` gives, or nothing when it takes longer than two seconds, is refused, or is missing in this browser. */
-  const attempt = (step) => Promise.race([(async () => step())(), pause(2000).then(() => { throw 'no answer within 2 s'; })])
-    .catch((error) => { note(`   ${step}: ${answerOf(error)}`); });
-
-  /**
-   * Bluefy says that it listens before the printer has agreed, and an iPad was seen to offer FF00 twice. So this
-   * listens once more where the page listened, then on each further FF00, and writes there too.
-   */
-  async function listenAgain(server) {
-    const first = link.held;
-    note('=> Nothing heard. Listening once more');
-    for (const name of ['FF01', 'FF03']) await attempt(() => first[name]?.stopNotifications());
-    await attempt(() => listen(first));
-    if (link) await ask(1500);
-    const services = await attempt(() => server.getPrimaryServices()) ?? [];
-    for (const service of services.filter(({ uuid }) => /^(0000)?ff00/i.test(uuid)).slice(1)) {
-      if (!link || heard) return;
-      note('=> Nothing heard. Listening and writing on the next FF00');
-      const held = await attempt(() => channels(service));
-      if (!held || !link) continue;
-      for (const name of ['FF01', 'FF03']) link.held[name]?.removeEventListener('characteristicvaluechanged', listeners[name]);
-      link.held = held;
-      await attempt(() => listen(held));
-      if (link) await ask(1500);
-    }
-    if (link && !heard) {
-      link.held = first;
-      for (const name of ['FF01', 'FF03']) first[name]?.addEventListener('characteristicvaluechanged', listeners[name]);
-    }
-  }
-
-  async function channels(service) {
-    return {
-      FF01: await service.getCharacteristic(fullId(0xff01)),
-      FF02: await service.getCharacteristic(fullId(0xff02)),
-      FF03: await service.getCharacteristic(fullId(0xff03)).catch(() => null),
-    };
-  }
-
-  /**
-   * Whether the printer's chip answers a read, which it does after what was written before. This is the only brake on
-   * a printer that is not heard: iOS drops packets written faster than it sends them, and Bluefy does not say so.
-   */
-  async function caughtUp() {
-    const { echo, unchecked } = link;
-    const asked = performance.now();
-    const answered = await attempt(() => echo.readValue().then(() => true));
-    if (answered) note(`   ${unchecked} bytes more, and the chip answers a read after ${Math.round(performance.now() - asked)} ms`);
-    return answered;
-  }
-
-  async function write(piece) {
-    await link.held.FF02.writeValueWithoutResponse(piece);
-    if (!link?.echo) return;
-    link.unchecked += piece.length;
-    if (link.unchecked < UNCHECKED) return;
-    if (!await caughtUp() && link && !await caughtUp()) {
-      throw new Error(say('The printer has stopped taking data. Switch it off and on, then print again. If it happens again, choose Careful under Printer.'));
-    }
-    if (link) link.unchecked = 0;
+    for (let waited = 0; link && !serials && waited < (talks ? 3000 : 1000); waited += 100) await pause(100);
   }
 
   const printer = {
@@ -194,12 +138,12 @@ export function printerLink(changed) {
 
     /**
      * Lets the user choose the printer, then asks the vendor app's connect questions; any message back makes it
-     * ready. One that answers the serial number question is tried with large packets; one that is not heard on an
-     * iPhone or iPad gets them if its chip answers reads. A printer that cannot be
-     * reached within ten seconds is given up, as is one `disconnect` is called on.
+     * ready. The printer offers FF00 twice, and one of them takes everything and does nothing
+     * (docs/vendor-app.md), so each is tried until one talks. A printer that answers the serial number question is
+     * tried with large packets. A step that takes longer than ten seconds is given up, as is a printer `disconnect`
+     * is called on.
      */
     async connect() {
-      const apple = /iPhone|iPad|Bluefy/.test(navigator.userAgent);
       printer.disconnect();
       if (!chosen) begin(CHOOSING);
       const device = chosen ?? await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'S002' }], optionalServices: [fullId(0xff00)] });
@@ -207,46 +151,41 @@ export function printerLink(changed) {
       chosen = device;
       set('connecting');
       device.addEventListener('gattserverdisconnected', closed);
-      let patience;
-      const tooLate = new Promise((_, reject) => {
-        patience = setTimeout(() => reject(new Error(say('{step} took too long. Switch the printer on and print again.', { step: say(step) }))), PATIENCE);
-      });
-      const soon = (answer) => Promise.race([answer, tooLate]);
       try {
         begin(later('Connecting to the printer'));
         const server = await soon(device.gatt.connect());
         begin(later('Looking for the print service'));
-        const service = await soon(server.getPrimaryService(fullId(0xff00)));
-        const held = await soon(channels(service));
+        const services = (await soon(server.getPrimaryServices())).filter(({ uuid }) => /^(0000)?ff00/i.test(uuid));
+        let held = {};
         const sender = pacedSender({
-          write,
+          write: (piece) => held.FF02.writeValueWithoutResponse(piece),
           pause,
           held: () => printer.status?.stops.map((stop) => say(stop)).join(', ') || null,
         });
-        link = { sender, held, messages: messagesForConnection(), size: PIECE, echo: null, unchecked: 0 };
+        link = { sender, messages: messagesForConnection(), size: PIECE };
         unfinished = new Uint8Array(0);
         heard = serials = 0;
         begin(later('Listening to the printer'));
-        await soon(listen(held));
-        clearTimeout(patience);
-        note(`Connected${held.FF03 ? '' : '; the printer offers no FF03'}`);
-        await ask(3000);
-        if (link && !heard && apple) await listenAgain(server);
+        for (const [at, service] of services.entries()) {
+          note(`FF00 number ${at + 1} of ${services.length}`);
+          // A late answer from the one before must not pass for an answer from this one.
+          for (const name of ['FF01', 'FF03']) held[name]?.removeEventListener('characteristicvaluechanged', listeners[name]);
+          held = {
+            FF01: await soon(service.getCharacteristic(fullId(0xff01))),
+            FF02: await soon(service.getCharacteristic(fullId(0xff02))),
+            FF03: await soon(service.getCharacteristic(fullId(0xff03))).catch(() => null),
+          };
+          await tryOut(held);
+          if (!link || talks) break;
+        }
         if (link && serials) {
           const size = await largestPacket(sender.announced, arrives);
           if (link) link.size = size;
-        } else if (link && !heard && apple) {
-          const descriptors = await attempt(() => link.held.FF01.getDescriptors()) ?? [];
-          if (link) link.echo = descriptors.find(({ uuid }) => /^(0000)?2902/i.test(uuid));
-          if (link?.echo && !await caughtUp() && link) link.echo = null;
-          // iOS passes on 182 bytes at least to a chip that takes 240.
-          if (link?.echo) link.size = LARGE;
         }
         if (!link) throw new Error(say('The connection closed again at once.'));
-        if (!heard) note(`=> The printer was not heard${apple ? `. Printing without its answers, in packets of at most ${link.size} bytes` : ' within 3 seconds'}`);
-        set(heard ? 'ready' : apple ? 'unheard' : 'silent');
+        if (!heard) note('=> The printer sent nothing');
+        set(heard ? 'ready' : 'silent');
       } catch (error) {
-        clearTimeout(patience);
         printer.disconnect();
         chosen = null;
         throw error;
@@ -281,7 +220,6 @@ export function printerLink(changed) {
      */
     async print(rows, { darkness, copies, between, feed, pace }, { stop, progress }) {
       const { sender, messages } = link;
-      if (printer.state === 'unheard' && !link.echo) pace = 'careful';
       const size = pace === 'steady' ? link.size : PIECE;
       const total = copies * labelBytes(rows);
       const before = { ...sender.counts };
@@ -302,7 +240,7 @@ export function printerLink(changed) {
         }
         progress(sent / total, reason);
       };
-      note(`Print: ${rows.length / 72} rows, ${copies} cop${copies === 1 ? 'y' : 'ies'}, darkness ${darkness}, feed ${feed} dots, ${pace} pace, packets of ${size} bytes${printer.state === 'unheard' ? ', the printer is not heard' : ''}`);
+      note(`Print: ${rows.length / 72} rows, ${copies} cop${copies === 1 ? 'y' : 'ies'}, darkness ${darkness}, feed ${feed} dots, ${pace} pace, packets of ${size} bytes`);
       busy = true;
       const awake = await navigator.wakeLock?.request('screen').catch(() => null);
       try {

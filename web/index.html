@@ -46,7 +46,7 @@ header button:disabled { opacity: .35; }
 #history { padding: 0 .85rem 0 .75rem; border-left: 0; border-radius: 0 99px 99px 0; }
 #printer::before { content: ""; flex: none; width: .6rem; height: .6rem; border: 2px solid; border-radius: 50%; }
 #printer[data-state=ready]::before { background: #7dffb0; border-color: #7dffb0; }
-#printer[data-state=trouble]::before, #printer[data-state=silent]::before, #printer[data-state=unheard]::before { background: var(--go); border-color: var(--go); }
+#printer[data-state=trouble]::before, #printer[data-state=silent]::before { background: var(--go); border-color: var(--go); }
 
 #mat {
   --mm: 6px; --x: 0px; --y: 0px;
@@ -430,10 +430,10 @@ import { BORDERS } from './borders.js?v=4';
 import { DESIGNS, GROUPS } from './designs.js?v=6';
 import { FILE_ENDING, pack, unpack } from './file.js?v=4';
 import { changeOf, historyIn } from './history.js?v=2';
-import GERMAN from './languages/de.js?v=6';
+import GERMAN from './languages/de.js?v=7';
 import { turned } from './mono.js?v=2';
 import { takeRoll } from './paper.js';
-import { printerLink } from './printer.js?v=6';
+import { printerLink } from './printer.js?v=7';
 import { LEAST_DOTS, QUIET, encode, smallest } from './qr.js';
 import { MM, calibrationStrip, draw, show, sizeOf, thumb } from './render.js?v=12';
 import { DOTS, packRows } from './s002.js';
@@ -1215,33 +1215,36 @@ $('mat').addEventListener('pointerdown', (event) => {
   if (event.target === $('mat')) pick(null);
 });
 
+/** Bluefy reaches only the one of the printer's two FF00 that never prints; Wand's source keeps them apart (docs/vendor-app.md). */
+const WAND = 'https://apps.apple.com/app/wand-browser/id6826445524';
+const BLUEFY = /Bluefy/.test(navigator.userAgent);
+const WRONG_BROWSER = later('Bluefy cannot print on the S002: it does not reach the part of the printer that prints. Open this page in the free Wand Browser instead.');
+
 function tellPrinter() {
   const { state, status } = printer;
   const trouble = state === 'ready' && status?.stops.length ? status.stops.map((stop) => say(stop)).join(', ') : '';
   $('printer').dataset.state = trouble ? 'trouble' : state;
-  $('printer').firstElementChild.textContent = { off: say('Printer'), connecting: say('Connecting …'), silent: say('S002 is silent'), unheard: 'S002', ready: trouble ? `S002: ${trouble}` : 'S002' }[state];
+  $('printer').firstElementChild.textContent = { off: say('Printer'), connecting: say('Connecting …'), silent: say('S002 is silent'), ready: trouble ? `S002: ${trouble}` : 'S002' }[state];
   $('printer-words').textContent = {
     off: say('Not connected. Print connects by itself.'),
     connecting: say('Connecting …'),
-    silent: say('Connected, but the printer sends nothing. Switch it off and on again, then connect once more.'),
-    unheard: say('Connected, but this browser passes on nothing from the printer. Labels are printed all the same; the page cannot say when the paper is out.'),
+    silent: BLUEFY ? say(WRONG_BROWSER) : say('Connected, but the printer sends nothing. Switch it off and on again, then connect once more.'),
     ready: [say('Connected to the S002.'), status?.battery != null && say('It reports {battery} % battery.', { battery: status.battery }), trouble && say('It reports: {trouble}.', { trouble })].filter(Boolean).join(' '),
   }[state];
   $('connect').textContent = state === 'off' ? say('Connect') : say('Disconnect');
 }
 const printer = printerLink(tellPrinter);
-const connected = () => ['ready', 'unheard'].includes(printer.state);
 let job = null;
 
 async function ready() {
-  if (!navigator.bluetooth) throw new Error(say('This browser cannot use Bluetooth. Open the page in Chrome on Android or on a computer, or in the free Bluefy browser on an iPhone.'));
-  if (!connected()) await printer.connect();
-  if (!connected()) throw new Error(say('The printer is connected but sends nothing. Switch it off and on again, then print once more.'));
+  if (!navigator.bluetooth) throw new Error(say('This browser cannot use Bluetooth. Open the page in Chrome on Android or on a computer, or in the free Wand Browser on an iPhone or iPad.'));
+  if (printer.state !== 'ready') await printer.connect();
+  if (printer.state !== 'ready') throw new Error(BLUEFY ? say(WRONG_BROWSER) : say('The printer is connected but sends nothing. Switch it off and on again, then print once more.'));
 }
 
 function failed(error) {
   const words = printer.explain(error);
-  if (words) toast(words);
+  if (words) toast(words, BLUEFY && printer.state === 'silent' && (() => { location.href = WAND; }), null, say('App Store'));
 }
 
 function running(words, share) {
@@ -1267,9 +1270,7 @@ async function print(picture, { shift, feed, times }) {
       stop: () => job.stop,
       progress: (share, reason) => running(job.stop ? say('Stopping …') : reason ? say('The printer waits: {reason}', { reason }) : say('Printing {percent} %', { percent: Math.round(share * 100) }), share),
     });
-    const seconds = Math.round((performance.now() - started) / 1000);
-    if (whole && printer.state === 'unheard') toast(say('Sent in {seconds} s, without an answer from the printer. If no label came out, copy the log.', { seconds }), copyLog, null, say('Copy log'));
-    else toast(whole ? say('Printed in {seconds} s.', { seconds }) : say('Cancelled.'));
+    toast(whole ? say('Printed in {seconds} s.', { seconds: Math.round((performance.now() - started) / 1000) }) : say('Cancelled.'));
     return whole;
   } catch (error) {
     if (job.stop) toast(say('Cancelled.'));
@@ -1287,7 +1288,7 @@ $('print').onclick = () => {
 /** Cancel ends a job after the message on its way; before the printer is ready, and on a second tap, it disconnects. */
 $('stop').onclick = () => {
   if (!job) return;
-  if (job.stop || !connected()) printer.disconnect();
+  if (job.stop || printer.state !== 'ready') printer.disconnect();
   job.stop = true;
   tellStop();
 };
@@ -1519,18 +1520,16 @@ $('strip').onclick = async () => {
   $('settings').showModal();
   $('strip').scrollIntoView();
 };
-async function copyLog() {
+$('copy').onclick = async () => {
   const log = [navigator.userAgent, `settings ${JSON.stringify(settings)}`, ...printer.log].join('\n');
   try {
     await navigator.clipboard.writeText(log);
     toast(say('Log copied.'));
   } catch {
-    if (!$('settings').open) $('settings').showModal();
     Object.assign($('log'), { hidden: false, value: log }).select();
     toast(say('Could not copy by itself. The log is selected: copy it by hand.'));
   }
-}
-$('copy').onclick = copyLog;
+};
 
 for (const sheet of document.querySelectorAll('dialog')) {
   sheet.addEventListener('input', ({ target }) => {
