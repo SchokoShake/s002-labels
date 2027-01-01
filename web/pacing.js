@@ -3,7 +3,7 @@ import { say } from './say.js';
 /** What a Bluetooth packet holds at least, so what every phone passes on whole. */
 export const PIECE = 20;
 /** The packets of the first smooth print, on a printer that announced 240. An iPhone cuts off what is over 182. */
-const LARGE = 180;
+export const LARGE = 180;
 const TELLING = 1000;
 /** Three status messages long: the printer says only every five seconds what stops it. */
 const PATIENCE = 15000;
@@ -62,6 +62,7 @@ export function pacedSender({ write, pause, now = () => performance.now(), held 
 
   async function allowed(tell) {
     const from = now();
+    if (ended) throw ended;
     for (let since = from; allowance() <= 0;) {
       if (ended) throw ended;
       const reason = now() - since >= TELLING ? held() : null;

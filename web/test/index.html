@@ -107,6 +107,9 @@ strong.bad, .checks .bad::before { color: var(--bad); }
     <p><strong class="good">Good:</strong> about 17 mm of blank paper comes out. Then the printer carries out commands from this page: go on with step 4.</p>
     <p><strong class="bad">If not:</strong> Nothing moves: choose the other write method in step 2 and press again. Still nothing: go on below step 4.</p>
     <p class="result" id="feed-result" role="status"></p>
+    <p><button id="ways">Feed in every way</button></p>
+    <p>For a printer that is connected but silent, above all on an iPhone or iPad. The page feeds a different length in each way of writing. Measure all the paper that came out: the length tells which ways reach the printer.</p>
+    <p class="result" id="ways-result" role="status"></p>
   </section>
 
   <section>
@@ -190,7 +193,7 @@ strong.bad, .checks .bad::before { color: var(--bad); }
 
 <script type="module">
 import { answerOf, fullId } from '../bluetooth.js';
-import { PACES, PIECE, largestPacket, pacedSender } from '../pacing.js?v=4';
+import { PACES, PIECE, largestPacket, pacedSender } from '../pacing.js?v=5';
 import { DOTS, describe, describeFlowControl, hex, isHeartbeat, messagesForConnection, packRows, splitMessages, statusOf } from '../s002.js?v=2';
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
@@ -246,7 +249,7 @@ function refresh() {
   $('serial').disabled = busy || !('serial' in navigator);
   $('disconnect').disabled = !link;
   for (const id of ['ask', 'feed', 'print']) $(id).disabled = busy || !link;
-  for (const id of ['how', 'quality-print']) $(id).disabled = busy || !link?.lowEnergy;
+  for (const id of ['how', 'ways', 'quality-print']) $(id).disabled = busy || !link?.lowEnergy;
   for (const note of document.querySelectorAll('.via')) {
     note.textContent = link ? `goes over ${link.over}` : 'connect first: step 1 or plan B';
   }
@@ -324,7 +327,7 @@ async function findPrinter() {
   log(`Connected. A web page only sees services it asks for by name; this page asks for ${ASKED_SERVICES.length}. `
     + (only01 ? 'It listens on FF01 only, after the list, as the second test did.' : 'It listens at once on everything that can notify, as the first test did.'));
   const listen = (name, characteristic) => {
-    listeners[name] ??= (event) => received(name, bytesOf(event.target.value));
+    listeners[name] ??= ({ target: { value } }) => (value ? received(name, bytesOf(value)) : log(`The browser reports something new on ${name}, but not what`));
     characteristic.addEventListener('characteristicvaluechanged', listeners[name]);
     return characteristic.startNotifications().then(
       () => log(`    listening on ${name}`),
@@ -333,6 +336,7 @@ async function findPrinter() {
   };
 
   let printer = null;
+  const channels = [];
   const seen = [];
   const services = await server.getPrimaryServices().catch((error) => {
     log(`  ${answerOf(error)}`);
@@ -361,6 +365,7 @@ async function findPrinter() {
     if (short(service.uuid) === 'FF00' && held.FF01 && held.FF02) {
       if (printer) log('  FF00 is offered more than once; this page writes to the first one');
       printer ??= held;
+      channels.push(held.FF02);
     }
   }
 
@@ -376,6 +381,8 @@ async function findPrinter() {
   setLink({
     over: 'Bluetooth Low Energy, FF02',
     lowEnergy: true,
+    channels,
+    writeTo(channel) { commands = channel; },
     async send(all, { way = $('how').value, pace = WAYS[way].pace, size = PIECE } = {}) {
       const { counts } = senders[way];
       const before = { ...counts };
@@ -389,7 +396,7 @@ async function findPrinter() {
 
   show('find', '', `Connected and listening. Waiting up to ${TALK_WAIT / 1000} seconds for the printer's status …`);
   for (let waited = 0; link && !lastStatus && waited < TALK_WAIT; waited += 100) await pause(100);
-  log('Descriptors, read back from the printer. 2902 holds 01 00 where the printer has agreed to notify:');
+  log('Descriptors, read back from the printer. 2902 holds 01 00 where the printer has agreed to notify; on an iPhone or iPad it stays empty either way:');
   for (const [name, characteristic] of seen) {
     for (const descriptor of await characteristic.getDescriptors().catch(() => [])) {
       await descriptor.readValue().then(
@@ -404,6 +411,7 @@ async function findPrinter() {
   if (lastStatus && only01) show('find', 'good', `"${device.name}" talks while this page listens on FF01 only: ${lastStatus.words}. So the way of listening did not cause the second test's silence.`);
   else if (lastStatus) show('find', 'good', `"${device.name}" is connected and talks: ${lastStatus.words}. Go on with step 2.`);
   else if (only01) show('find', 'bad', `Connected, but the printer sent no status within ${TALK_WAIT / 1000} seconds.${chip} If it talked a moment ago with the box unticked, listening on FF01 only is what silences it. Copy the log.`);
+  else if (/iPhone|iPad|Bluefy/.test(navigator.userAgent)) show('find', 'bad', `Connected, but nothing from the printer arrived within ${TALK_WAIT / 1000} seconds.${chip} On an iPhone or iPad that does not tell whether the printer is silent or the browser passes nothing on. Press “Feed in every way” in step 3, measure the paper, then copy the log.`);
   else show('find', 'bad', `Connected, but the printer sent no status within ${TALK_WAIT / 1000} seconds.${chip} This page listens as in the first test, when the printer talked, so the cause is the printer's state. Check “Before you start” again, switch the printer off and on, then press “Find printer” again.`);
 }
 
@@ -495,6 +503,27 @@ async function feedPaper() {
   show('feed', '', 'Sent. About 17 mm of blank paper must have come out by now. If nothing moved, the printer did not carry out the command.');
 }
 
+/** Each way feeds twice as much as the one before, so the sum tells which of them the printer heard. */
+async function feedInEveryWay() {
+  const fed = [];
+  try {
+    for (const [at, channel] of link.channels.entries()) {
+      for (const way of Object.keys(WAYS)) {
+        const length = 5 * 2 ** fed.length;
+        fed.push(`${length} mm: FF00 number ${at + 1}, ${WAYS[way].words}`);
+        log(fed.at(-1));
+        link.writeTo(channel);
+        await send(messages.feed(length * 12), { way }).catch((error) => log(`   ${answerOf(error)}`));
+        await pause(3000);
+        if (!link) throw new Error('the connection closed');
+      }
+    }
+  } finally {
+    link?.writeTo(link.channels[0]);
+  }
+  show('ways', '', `Sent. Measure all the blank paper that came out and send the length with the log. ${fed.join('; ')}.`);
+}
+
 async function printBar() {
   await send(messages.testBar());
   show('print', '', 'Sent. Look at the paper and compare it with “Good” above.');
@@ -543,7 +572,7 @@ async function printPattern() {
 }
 
 const steps = [
-  ['find', findPrinter], ['serial', openSerial], ['ask', askQuestions], ['feed', feedPaper], ['print', printBar],
+  ['find', findPrinter], ['serial', openSerial], ['ask', askQuestions], ['feed', feedPaper], ['ways', feedInEveryWay], ['print', printBar],
   ['quality-print', printPattern, 'quality'],
 ];
 for (const [button, action, step = button] of steps) {

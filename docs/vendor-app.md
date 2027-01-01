@@ -92,6 +92,19 @@ So **the paper stopped and started because data came too slowly**. No rows were 
 
 "Careful" in the printer settings sends as strip A did, for a printer that does not stand the large packets. What is proven is a strip of 2 cm; whole labels sent this way are only simulated.
 
+## An iPad that hears nothing
+
+On 2027-01-01 the test page found and connected the S002 from Bluefy 3.9.3 on an iPad, and then nothing arrived for eight seconds: no status on FF01, no `01 07` and `02 f0 00` on FF03. Nothing was written in that test, so it does not show whether the printer hears an iPad. Against Chrome on Android, the earliest differences are:
+
+1. FF00 is listed twice, before and after FF10. Whether the printer, iOS or Bluefy doubles it is open.
+2. Bluefy says after 3 to 10 ms that it listens. That is too soon for an answer from the printer, so it is no proof that the printer agreed.
+
+Three causes fit: the printer never learned that it is listened to, it was silent for its own reasons (as in the second test, on Android), or Bluefy did not pass its messages on. The empty 2902 descriptors rule out none of them: iOS gives an app a number there, not bytes. Other projects do receive notifications in Bluefy.
+
+On an iPhone or iPad the designer therefore listens again, then on the second FF00, and if it still hears nothing it prints without answers. FF03 then grants nothing, so the brake is a read of the 2902 descriptor after every 900 bytes: on the iPad such a read took 50 to 70 ms, so it seems to go to the printer's chip, and it should be answered after the packets before it. Without a brake iOS drops packets that are written faster than it sends them ([PR in react-native-ble-manager](https://github.com/innoveit/react-native-ble-manager/pull/1462)), and a page in Bluefy is not told ([a user's report](https://github.com/hito-dev/wand-browser/issues/7)). If the chip answers no read, the label goes out in 20-byte pieces with a rest after each. None of this has been tried on a real iPad.
+
+"Feed in every way" on the test page feeds 5, 10, 20 and 40 mm, one length for each FF00 and way of writing; the sum says which of them the printer heard.
+
 ## Messages from the printer
 
 All carry a checksum in the four bytes before `9b`: `0x12345678` plus the sum of all bytes before it plus `0x9b`.
