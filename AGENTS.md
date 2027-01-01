@@ -17,7 +17,8 @@ An own label app for the ORGSTA S002 mini sticker printer (thermal, Bluetooth on
 
 - The user service manager reads unit files from the login home (`systemctl --user show-environment` shows it), which is not `$HOME` in every agent session.
 - The service sends no cache headers, so a browser keeps a module it has loaded for hours. When a module that pages already load changes, give its import a new `?v=` (as `render.js` has), or a phone runs the new page with the old module.
-- Bluefy, the iPhone's browser for this, takes less than Chrome: name services by `fullId`, add listeners instead of setting `on…`, write pieces that own their buffer (`slice`, not `subarray`), and read a rejection with `answerOf`. It says that it listens or has written before that is so: silence there proves nothing about the printer, and packets written in a burst can be lost. `test/printer.test.mjs` answers as either browser.
+- The S002 offers FF00 twice, and one of them takes everything without answering or printing: use the one that talks, never simply the first or last. Bluefy reaches only the other one (`docs/vendor-app.md`), so an iPhone or iPad needs another browser.
+- Browsers on an iPhone take less than Chrome: name services by `fullId`, add listeners instead of setting `on…`, write pieces that own their buffer (`slice`, not `subarray`), and read a rejection with `answerOf`. Bluefy says that it listens or has written before that is so, and packets written in a burst can be lost. `test/printer.test.mjs` answers as either browser.
 - From a browser on Android the S002 is reachable over Low Energy only: Web Serial needs a system pairing, and Android's settings do not pair the S002.
 
 - Labels on people's devices and in shared links name designs and borders by id: never remove or rename one, or change a design's proportions, and add new ones to `test/published.json`.

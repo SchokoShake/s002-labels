@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { describe } from 'node:test';
+import test from 'node:test';
 import { PIECE } from '../web/pacing.js';
 import { printerLink } from '../web/printer.js';
 import { messagesForConnection, splitMessages } from '../web/s002.js';
@@ -18,17 +18,11 @@ const failure = (name, message) => Object.assign(new Error(message), { name });
  * - It has no `on…` properties for events (github.com/capacitor-community/bluetooth-le/issues/470).
  * - It sends the whole buffer behind a view that is written (github.com/PhotomancerArt/lightplayer/pull/936).
  * The phone cuts a packet off after `most` bytes without saying so, and the printer answers the serial number question.
- * With `deaf` nothing the printer sends reaches the page, as on an iPad on 2027-01-01. The phone then holds ten packets,
- * sends four bytes in a millisecond, and drops what does not fit without saying so; a read is answered after what it holds.
+ * The printer offers FF00 twice, as the real one does, and takes everything on the second without answering or
+ * printing. `offers` is what the browser makes of the two: which one each service it hands out reaches.
  * `answers` replaces the answer of a step: `list`, `connect` or `service`.
  */
-function standIn({ bluefy = false, most = 244, deaf = false, reads = true, answers = {} } = {}) {
-  /** When each packet the phone still holds will have been sent. */
-  let holds = [];
-  const waiting = () => {
-    holds = holds.filter((at) => at > performance.now());
-    return Math.max(0, holds.at(-1) - performance.now() || 0);
-  };
+function standIn({ bluefy = false, most = 244, offers = ['prints', 'dead'], answers = {} } = {}) {
   let taken = new Uint8Array(0);
   const written = [];
   let named = [];
@@ -45,23 +39,14 @@ function standIn({ bluefy = false, most = 244, deaf = false, reads = true, answe
   const characteristic = (number, more) => Object.assign(new EventTarget(), {
     uuid: bluefy ? number.toString(16).toUpperCase() : full(number),
     say(...bytes) {
-      if (deaf) return;
       this.value = new DataView(Uint8Array.from(bytes).buffer);
       tell(this, 'characteristicvaluechanged');
     },
   }, more);
-  const talks = characteristic(0xff01, {
-    getDescriptors: async () => [{ uuid: '2902', readValue: () => (reads ? new Promise((answer) => setTimeout(answer, waiting() + 5)) : Promise.reject(2)) }],
-    async startNotifications() { setTimeout(() => this.say(...HEARTBEAT), 20); },
-  });
+  const talks = characteristic(0xff01, { async startNotifications() { setTimeout(() => this.say(...HEARTBEAT), 20); } });
   const allows = characteristic(0xff03, { async startNotifications() { setImmediate(() => { this.say(1, 7); this.say(2, 240, 0); }); } });
   const takes = characteristic(0xff02, {
     async writeValueWithoutResponse(piece) {
-      if (deaf) {
-        const sent = performance.now() + waiting() + piece.length / 4;
-        if (holds.length === 10) return;
-        holds.push(sent);
-      }
       written.push(bluefy ? [...new Uint8Array(piece.buffer)] : [...piece]);
       const [messages, rest] = splitMessages(Uint8Array.from([...taken, ...written.at(-1).slice(0, most)]));
       taken = rest;
@@ -71,22 +56,25 @@ function standIn({ bluefy = false, most = 244, deaf = false, reads = true, answe
       });
     },
   });
-  const service = {
+  const service = (...channels) => ({
     uuid: bluefy ? 'FF00' : full(0xff00),
-    getCharacteristics: async () => [talks, takes, allows],
-    getCharacteristic: async (uuid) => [talks, takes, allows].find((one, at) => id(uuid) === full([0xff01, 0xff02, 0xff03][at])),
+    getCharacteristic: async (uuid) => channels.find((one, at) => id(uuid) === full([0xff01, 0xff02, 0xff03][at])),
+  });
+  const quiet = { async startNotifications() {}, async writeValueWithoutResponse() {} };
+  const services = {
+    prints: service(talks, takes, allows),
+    dead: service(characteristic(0xff01, quiet), characteristic(0xff02, quiet), characteristic(0xff03, quiet)),
   };
   const device = Object.assign(new EventTarget(), {
     name: 'S002',
     gatt: {
       disconnect() {},
       connect: () => (answers.connect ? answers.connect() : Promise.resolve(device.gatt)),
-      async getPrimaryService(uuid) {
+      async getPrimaryServices() {
         if (answers.service) return answers.service();
-        if (!named.includes(id(uuid))) throw failure('SecurityError', 'Not named in the request.');
-        return service;
+        if (!named.includes(full(0xff00))) throw failure('SecurityError', 'Not named in the request.');
+        return offers.map((one) => services[one]);
       },
-      getPrimaryServices: async () => [service, service],
     },
   });
   const bluetooth = {
@@ -109,7 +97,7 @@ const cut = (parts, size) => {
 
 for (const [phone, conditions, size] of [
   ['Chrome', {}, 180],
-  ['Bluefy on an iPhone, which cuts packets off after 182 bytes', { bluefy: true, most: 182 }, 180],
+  ['a browser on an iPhone, which cuts packets off after 182 bytes and offers the dead FF00 first', { bluefy: true, most: 182, offers: ['dead', 'prints'] }, 180],
   ['a phone that passes on 20 bytes', { most: 20 }, PIECE],
 ]) {
   test(`in ${phone}, the printer is found and gets a whole job in packets of ${size} bytes`, async () => {
@@ -121,6 +109,8 @@ for (const [phone, conditions, size] of [
     await connected;
     assert.equal(printer.state, 'ready');
     const { connectQuestions, questionsFilling, label, feed } = messagesForConnection();
+    // The dead FF00 was asked first, and the counter goes on.
+    if (conditions.offers) connectQuestions(true);
     assert.deepEqual(written, [...connectQuestions(true).map(([, message]) => [...message]), ...cut(questionsFilling(180), 180)]);
 
     const job = { darkness: 12, copies: 2, between: 36, feed: 24 };
@@ -135,36 +125,12 @@ for (const [phone, conditions, size] of [
   });
 }
 
-describe('a printer from which nothing arrives', { concurrency: true }, () => {
-  const connecting = (phone, conditions) => {
-    const { written } = standIn({ deaf: true, ...conditions });
-    const browser = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent');
-    Object.defineProperty(Navigator.prototype, 'userAgent', { value: phone, configurable: true });
-    const printer = printerLink(() => {});
-    const connected = printer.connect();
-    Object.defineProperty(Navigator.prototype, 'userAgent', browser);
-    return { written, printer, connected };
-  };
-
-  for (const [words, reads, size] of [['its chip answers reads', true, 180], ['its chip answers no reads', false, PIECE]]) {
-    test(`on an iPad, a whole label reaches it without loss when ${words}`, async () => {
-      const { written, printer, connected } = connecting('Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) Bluefy/3.9.3', { bluefy: true, most: 182, reads });
-      await connected;
-      assert.equal(printer.state, 'unheard');
-      const rows = Uint8Array.from({ length: 100 * 72 }, (_, at) => at * 7);
-      written.length = 0;
-      assert.equal(await printer.print(rows, { darkness: 12, copies: 1, between: 36, feed: 24, pace: 'steady' }, { stop: () => false, progress() {} }), true);
-      const { connectQuestions, label, feed } = messagesForConnection();
-      for (let round = 0; round < 3; round++) connectQuestions(true);
-      assert.deepEqual(written, [[...label(rows, 12)], feed(24)].flatMap((parts) => cut(parts, size)));
-    });
-  }
-
-  test('in Chrome on Android, it counts as silent and is not printed on', async () => {
-    const { printer, connected } = connecting('Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile Safari/537.36', {});
-    await connected;
-    assert.equal(printer.state, 'silent');
-  });
+test('a browser that reaches the dead FF00 under both names is not printed from', async () => {
+  const { written } = standIn({ bluefy: true, offers: ['dead', 'dead'] });
+  const printer = printerLink(() => {});
+  await printer.connect();
+  assert.equal(printer.state, 'silent');
+  assert.deepEqual(written, []);
 });
 
 test('a failure names its step and what the browser answered, and only a closed list says nothing', async () => {
