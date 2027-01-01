@@ -2,7 +2,7 @@
 
 An own label app for the ORGSTA S002 mini sticker printer, to replace the vendor's "Snap & Tag" app.
 
-It is online at **https://schokoshake.github.io/s002-labels/** and needs a browser that can use Bluetooth from a web page: Chrome on an Android phone or a computer, or the free Bluefy browser on an iPhone, where Safari cannot. Labels, their pictures and the settings are kept in that browser on that device only: the pages are plain files, and what they send goes to the printer and nowhere else.
+It is online at **https://schokoshake.github.io/s002-labels/** and needs a browser that can use Bluetooth from a web page: Chrome on an Android phone or a computer, or the free Bluefy browser on an iPhone or iPad, where Safari cannot by itself. Printing from an iPhone or iPad is not proven yet; the free Safari extension [beacio](https://beacio.com) is another way to try. Labels, their pictures and the settings are kept in that browser on that device only: the pages are plain files, and what they send goes to the printer and nowhere else.
 
 It holds two pages: the **label designer** at the main address and the **printer test** under `/test/`. The message format was read out of the vendor's Android app and matches the sibling Vretti TP6-S, whose format is public ([ThermaLabel's protocol description](https://github.com/kumodot/ThermaLabel/blob/main/docs/PROTOCOL_TP6S.md)).
 
@@ -40,7 +40,7 @@ For a printer that does not print, the page walks through four steps and says fo
 
 1. Find the printer, list everything its Bluetooth services hold, and say whether the printer talks.
 2. Ask the questions the vendor app asks at connect, in both ways of writing, and report which way the printer answers.
-3. Feed paper only.
+3. Feed paper only. For a printer that stays silent, feed a different length in every way of writing.
 4. Print the test bar.
 
 For one that prints badly it has a check print, 2 cm long, sent as the designer sends labels and at the sideways position set there. It says what to look for on it.
